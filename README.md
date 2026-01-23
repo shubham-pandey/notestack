@@ -148,15 +148,63 @@ var table = document.getElementById('ctl00_ContentPlaceHolder1_grdCircular');
 - Safe navigation in WebView
 - URL validation before launching external links
 
+## � Automatic AKTU Sync (Production Ready)
+
+### Architecture
+The app uses Supabase Edge Functions for automatic AKTU circular synchronization:
+
+```
+User App → Supabase Database ← Edge Function (daily at 2 AM UTC)
+                                     ↓
+                            AKTU Website (scraper)
+```
+
+### Features
+- ✅ **Automatic Daily Sync**: Runs automatically at 2 AM UTC via cron job
+- ✅ **Manual Pull-to-Refresh**: Users can manually sync by pulling down
+- ✅ **Manual Refresh Button**: Tap the refresh icon in app bar
+- ✅ **Duplicate Prevention**: Smart detection prevents duplicate entries
+- ✅ **Department Auto-Detection**: Automatically categorizes circulars
+- ✅ **Real-time Updates**: Users see latest circulars instantly
+- ✅ **Comprehensive Logging**: Full audit trail of all syncs
+
+### Manual Sync in App
+```dart
+// Pull down to refresh
+RefreshIndicator(
+  onRefresh: _manualSync,
+  child: CircularsList(),
+)
+
+// Or tap the refresh button in app bar
+IconButton(
+  icon: Icons.refresh,
+  onPressed: _manualSync,
+)
+```
+
+### Deployment Status
+- ✅ Edge Function: Deployed and ACTIVE
+- ✅ Cron Job: Created (0 2 * * * UTC)
+- ✅ Secrets: Configured
+- ✅ Database: Ready
+- ✅ Manual Sync: Implemented in UI
+
+### Cost Analysis
+- **Monthly Cost**: $0 (Free Tier)
+- **API Calls**: ~30/month (100,000 included)
+- **Database**: ~1-2 MB (500 MB included)
+- **Fully covered by Supabase Free Tier indefinitely**
+
 ## 📈 Future Enhancements
 
-- [ ] Offline caching for circulars
 - [ ] Push notifications for new circulars
+- [ ] Email alerts for administrators
 - [ ] Search and filter functionality
 - [ ] Circular categories and tags
 - [ ] PDF preview within the app
 - [ ] Advanced attendance analytics
-- [ ] Note-taking feature integration
+- [ ] Offline caching for circulars
 - [ ] Dark mode support
 
 ## 🐛 Known Issues

@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.markpage"
+    namespace = "com.example.notestack"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -21,7 +21,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.markpage"
+        applicationId = "com.example.notestack"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 21 // Update minSdk to at least 21 for webview_flutter
