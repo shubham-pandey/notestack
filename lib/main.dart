@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:notestack/screens/home_screen.dart';
+import 'package:notestack/screens/splash_screen.dart'; // Import the new file
 import 'package:notestack/services/supabase_service.dart';
 
 void main() async {
@@ -35,13 +36,14 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'NoteStack',
+      debugShowCheckedModeBanner: false,
+      title: 'MarkPage',
       theme: ThemeData(
-        primarySwatch: Colors.blue,
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
         useMaterial3: true,
       ),
-      debugShowCheckedModeBanner: false,
-      home: const HomeScreen(),
+      // CHANGE THIS LINE: Load SplashScreen first instead of AuthGate
+      home: const SplashScreen(), 
     );
   }
 }

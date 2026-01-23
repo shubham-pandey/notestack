@@ -2,6 +2,16 @@
 
 A modern Flutter application designed to help students stay on top of their studies with easy access to resources, attendance tracking, and AKTU circulars.
 
+<p align="center">
+  <img src="lib/screenshots/loading_screen.png" alt="Loading Screen" width="200"/>
+  &nbsp;
+  <img src="lib/screenshots/login_screen.png" alt="Login Screen" width="200"/>
+  &nbsp;
+  <img src="lib/screenshots/home_screen.png" alt="Home Screen" width="200"/>
+  &nbsp;
+  <img src="lib/screenshots/circulars.png" alt="Circulars Screen" width="200"/>
+</p>
+
 ## 📋 Features
 
 - **Welcome Dashboard**: A clean and intuitive home screen with quick access to key features
