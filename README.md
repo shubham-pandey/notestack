@@ -72,6 +72,13 @@ flutter run
 
 ## 📱 Screens
 
+
+### Login Screen
+- Google Sign-in integration
+- Clean and modern UI
+
+![Login Screen](lib/screenshots/login_screen.png)
+
 ### Home Screen (NoteStack)
 - Welcome message
 - Quick action cards (Resources, Attendance)
@@ -80,11 +87,6 @@ flutter run
 
 ![Home Screen](lib/screenshots/home_screen.png)
 
-### Login Screen
-- Google Sign-in integration
-- Clean and modern UI
-
-![Login Screen](lib/screenshots/login_screen.png)
 
 ### Profile Screen
 - User profile display
