@@ -1,5 +1,6 @@
 import 'package:http/http.dart' as http;
 import 'package:html/parser.dart' as html_parser;
+import 'dart:math';
 import '../models/circular.dart';
 import 'supabase_service.dart';
 
@@ -22,75 +23,144 @@ class AktuScraperService {
     try {
       print('[AKTU Scraper] Starting to fetch circulars from AKTU website...');
 
-      final response = await http.get(Uri.parse(aktuUrl));
+      // Use a client that explicitly follows redirects
+      final client = http.Client();
+      
+      // Try with a different URL approach - add query params to avoid cookie check
+      final urlWithParams = Uri.parse(aktuUrl).replace(
+        queryParameters: {
+          ...Uri.parse(aktuUrl).queryParameters,
+          'AspxAutoDetectCookieSupport': '1',
+        },
+      );
 
-      if (response.statusCode != 200) {
-        print('[AKTU Scraper] ❌ Failed to fetch page. Status: ${response.statusCode}');
-        return [];
-      }
+      try {
+        final request = http.Request('GET', urlWithParams);
+        request.headers.addAll({
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7',
+          'Accept-Encoding': 'gzip, deflate, br',
+          'Accept-Language': 'en-US,en;q=0.9',
+          'Cache-Control': 'max-age=0',
+          'Upgrade-Insecure-Requests': '1',
+          'Sec-Fetch-Dest': 'document',
+          'Sec-Fetch-Mode': 'navigate',
+          'Sec-Fetch-Site': 'none',
+          'Sec-Fetch-User': '?1',
+        });
 
-      print('[AKTU Scraper] ✅ Page fetched successfully');
+        // Send request with manual redirect handling
+        final streamedResponse = await client.send(request).timeout(
+          const Duration(seconds: 30),
+          onTimeout: () {
+            throw Exception('AKTU website took too long to respond');
+          },
+        );
 
-      final document = html_parser.parse(response.body);
+        // Handle redirects manually if needed
+        var response = await http.Response.fromStream(streamedResponse);
+        
+        // Check if we got redirected
+        if (response.statusCode >= 300 && response.statusCode < 400) {
+          print('[AKTU Scraper] ⚠️ Got redirect: ${response.statusCode}');
+          print('[AKTU Scraper] Location: ${response.headers['location']}');
+          // Try to follow the redirect
+          if (response.headers['location'] != null) {
+            final redirectUrl = response.headers['location']!;
+            final followRequest = http.Request('GET', Uri.parse(redirectUrl));
+            followRequest.headers.addAll(request.headers);
+            final followResponse = await client.send(followRequest);
+            response = await http.Response.fromStream(followResponse);
+          }
+        }
 
-      // Find the circular table
-      final table = document.getElementById('ctl00_ContentPlaceHolder1_grdCircular');
+        if (response.statusCode != 200) {
+          print('[AKTU Scraper] ❌ Failed to fetch page. Status: ${response.statusCode}');
+          print('[AKTU Scraper] Response preview: ${response.body.substring(0, min(500, response.body.length))}');
+          return [];
+        }
 
-      if (table == null) {
-        print('[AKTU Scraper] ❌ Circular table not found');
-        return [];
-      }
+        print('[AKTU Scraper] ✅ Page fetched successfully (${response.body.length} bytes)');
 
-      print('[AKTU Scraper] ✅ Table found');
+        final document = html_parser.parse(response.body);
 
-      final rows = table.querySelectorAll('tr');
-      print('[AKTU Scraper] Found ${rows.length} rows');
+        // Find the circular table
+        final table = document.getElementById('ctl00_ContentPlaceHolder1_grdCircular');
 
-      final circulars = <Map<String, dynamic>>[];
-
-      // Skip header row (index 0)
-      for (int i = 1; i < rows.length; i++) {
-        try {
-          final cells = rows[i].querySelectorAll('td');
-
-          if (cells.length < 4) continue;
-
-          // Parse row data
-          final title = cells[1].text.trim(); // Title/Subject
-          final issueDate = cells[2].text.trim(); // Date
-          final description = cells[3].text.trim(); // Description (if available)
-
-          // Try to find PDF link
-          String pdfUrl = '';
-          final viewButton = cells[cells.length - 1].querySelector('a');
-          if (viewButton != null) {
-            pdfUrl = viewButton.attributes['href'] ?? '';
-            if (pdfUrl.isNotEmpty && !pdfUrl.startsWith('http')) {
-              pdfUrl = 'https://erp.aktu.ac.in${pdfUrl}';
+        if (table == null) {
+          print('[AKTU Scraper] ❌ Circular table not found');
+          
+          // Debug: check what tables exist
+          final tables = document.querySelectorAll('table');
+          print('[AKTU Scraper] Found ${tables.length} tables total');
+          
+          // Try to find any table with data
+          for (var t in tables) {
+            final rows = t.querySelectorAll('tr');
+            if (rows.length > 2) {
+              print('[AKTU Scraper] Found table with ${rows.length} rows (possible target)');
             }
           }
-
-          // Skip if no title
-          if (title.isEmpty) continue;
-
-          final circular = {
-            'title': title,
-            'description': description.isNotEmpty ? description : title,
-            'pdf_url': pdfUrl,
-            'issue_date': _parseDate(issueDate),
-            'department': _extractDepartment(title),
-          };
-
-          print('[AKTU Scraper] Parsed circular: ${circular['title']}');
-          circulars.add(circular);
-        } catch (e) {
-          print('[AKTU Scraper] Error parsing row $i: $e');
-          continue;
+          
+          return [];
         }
-      }
 
-      print('[AKTU Scraper] ✅ Parsed ${circulars.length} circulars');
-      return circulars;
+        print('[AKTU Scraper] ✅ Table found');
+
+        final rows = table.querySelectorAll('tr');
+        print('[AKTU Scraper] Found ${rows.length} rows');
+
+        final circulars = <Map<String, dynamic>>[];
+
+        // Skip header row (index 0)
+        for (int i = 1; i < rows.length; i++) {
+          try {
+            final cells = rows[i].querySelectorAll('td');
+
+            if (cells.length < 4) continue;
+
+            // Parse row data
+            final title = cells[1].text.trim(); // Title/Subject
+            final issueDate = cells[2].text.trim(); // Date
+            final description = cells[3].text.trim(); // Description (if available)
+
+            // Try to find PDF link
+            String pdfUrl = '';
+            final viewButton = cells[cells.length - 1].querySelector('a');
+            if (viewButton != null) {
+              pdfUrl = viewButton.attributes['href'] ?? '';
+              if (pdfUrl.isNotEmpty && !pdfUrl.startsWith('http')) {
+                pdfUrl = 'https://erp.aktu.ac.in${pdfUrl}';
+              }
+            }
+
+            // Skip if no title
+            if (title.isEmpty) continue;
+
+            final circular = {
+              'title': title,
+              'description': description.isNotEmpty ? description : title,
+              'pdf_url': pdfUrl,
+              'issue_date': _parseDate(issueDate),
+              'department': _extractDepartment(title),
+            };
+
+            print('[AKTU Scraper] Parsed circular: ${circular['title']}');
+            circulars.add(circular);
+          } catch (e) {
+            print('[AKTU Scraper] Error parsing row $i: $e');
+            continue;
+          }
+        }
+
+        print('[AKTU Scraper] ✅ Parsed ${circulars.length} circulars');
+        client.close();
+        return circulars;
+      } catch (e) {
+        print('[AKTU Scraper] ❌ Request error: $e');
+        client.close();
+        return [];
+      }
     } catch (e) {
       print('[AKTU Scraper] ❌ Error: $e');
       print('[AKTU Scraper] Stack trace: ${StackTrace.current}');

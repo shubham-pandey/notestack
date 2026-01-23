@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
-import 'supabase_circulars_screen.dart';
+import 'aktu_live_circulars_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -81,7 +81,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => const SupabaseCircularsScreen(),
+                        builder: (context) => const AktuLiveCircularsScreen(),
                       ),
                     );
                   },

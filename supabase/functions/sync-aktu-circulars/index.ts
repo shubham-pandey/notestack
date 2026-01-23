@@ -212,7 +212,22 @@ async function syncToSupabase(circulars: Circular[]): Promise<void> {
 
 serve(async (req) => {
   try {
-    console.log("[AKTU Sync] Starting scheduled sync...")
+    // Handle CORS preflight
+    if (req.method === "OPTIONS") {
+      return new Response(null, {
+        status: 200,
+        headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
+          "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+        },
+      })
+    }
+
+    // JWT auth is validated by Supabase automatically before this code runs
+    // We can trust that requests here are authenticated
+
+    console.log("[AKTU Sync] Starting sync...")
     
     // Fetch circulars from AKTU
     const circulars = await fetchAktuCirculars()
@@ -239,7 +254,12 @@ serve(async (req) => {
         message: "Sync completed successfully",
         totalFetched: circulars.length,
       }),
-      { headers: { "Content-Type": "application/json" } }
+      { 
+        headers: { 
+          "Content-Type": "application/json",
+          "Access-Control-Allow-Origin": "*",
+        } 
+      }
     )
   } catch (error) {
     console.error(`[AKTU Sync] Error: ${error}`)
@@ -248,7 +268,13 @@ serve(async (req) => {
         success: false,
         error: error instanceof Error ? error.message : "Unknown error",
       }),
-      { status: 400, headers: { "Content-Type": "application/json" } }
+      { 
+        status: 400, 
+        headers: { 
+          "Content-Type": "application/json",
+          "Access-Control-Allow-Origin": "*",
+        } 
+      }
     )
   }
 })
