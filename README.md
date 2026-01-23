@@ -78,13 +78,13 @@ flutter run
 - Live AKTU circulars feed embedded in a WebView
 - Pull-to-refresh functionality
 
-![Home Screen](screenshots/Screenshot%202026-01-23%20at%202.55.33%20PM.png)
+![Home Screen](lib/screenshots/home_screen.png)
 
 ### Login Screen
 - Google Sign-in integration
 - Clean and modern UI
 
-![Login Screen](screenshots/Screenshot%202026-01-23%20at%202.56.19%20PM.png)
+![Login Screen](lib/screenshots/login_screen.png)
 
 ### Profile Screen
 - User profile display
