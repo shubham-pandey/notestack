@@ -1,16 +1,188 @@
-# markpage
+# MarkPage - NoteStack
 
-A new Flutter project.
+A modern Flutter application designed to help students stay on top of their studies with easy access to resources, attendance tracking, and AKTU circulars.
 
-## Getting Started
+## 📋 Features
 
-This project is a starting point for a Flutter application.
+- **Welcome Dashboard**: A clean and intuitive home screen with quick access to key features
+- **Resources Section**: Access to notes and past year question papers (PYQs)
+- **Attendance Tracking**: Manual attendance tracking for better academic management
+- **AKTU Circulars**: Real-time display of the latest circulars from Dr. A.P.J. Abdul Kalam Technical University
+- **User Profile**: Complete profile management with editing capabilities
+- **Authentication**: Google Sign-in support for secure access
 
-A few resources to get you started if this is your first Flutter project:
+## 🏗️ Project Structure
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+```
+lib/
+├── main.dart                 # App entry point
+└── screens/
+    ├── home_screen.dart      # Main dashboard with circulars
+    ├── login_screen.dart     # Authentication screen
+    └── profile_screen.dart   # User profile management
+```
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## 🛠️ Tech Stack
+
+- **Framework**: Flutter
+- **Language**: Dart
+- **State Management**: StatefulWidget/StatelessWidget
+- **Networking**: `http` package for API calls
+- **HTML Parsing**: `html` package for parsing web content
+- **WebView**: `webview_flutter` for displaying web content
+- **URL Launcher**: `url_launcher` for opening links
+- **Platform**: iOS, Android, Web, macOS, Linux, Windows
+
+## 📦 Dependencies
+
+```yaml
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.1
+  html: ^0.15.4
+  url_launcher: ^6.3.0
+  webview_flutter: ^4.8.0
+```
+
+## 🚀 Getting Started
+
+### Prerequisites
+- Flutter SDK (version 3.x or higher)
+- Dart SDK
+- Xcode (for iOS) or Android Studio (for Android)
+
+### Installation
+
+1. Clone the repository:
+```bash
+git clone https://github.com/shubham-pandey/markpage.git
+cd markpage
+```
+
+2. Install dependencies:
+```bash
+flutter pub get
+```
+
+3. Run the app:
+```bash
+flutter run
+```
+
+## 📱 Screens
+
+### Home Screen (NoteStack)
+- Welcome message
+- Quick action cards (Resources, Attendance)
+- Live AKTU circulars feed embedded in a WebView
+- Pull-to-refresh functionality
+
+### Login Screen
+- Google Sign-in integration
+- Clean and modern UI
+
+### Profile Screen
+- User profile display
+- Bio and account information editing
+- Account management options
+- Delete account functionality
+
+## 🔄 AKTU Circulars Integration
+
+The app displays AKTU circulars using a WebView that loads content from:
+```
+https://erp.aktu.ac.in/Webpages/Public/Circular/frmCircularForWebsite.aspx
+```
+
+**Features:**
+- Real-time updates from the official AKTU portal
+- JavaScript injection to display only the circulars table
+- Responsive and scrollable interface
+- Loading indicator during page render
+
+## 🎨 UI/UX Design
+
+- **Color Scheme**: Minimalist with accent colors (Blue, Green, Red)
+- **Typography**: Material Design 3 compliant
+- **Layout**: Responsive design that works across all screen sizes
+- **Cards**: Clean card-based UI for better content organization
+
+## ⚙️ Build Configuration
+
+### Android
+- Minimum SDK: 21
+- Target SDK: Latest
+
+### iOS
+- Minimum Deployment Target: 11.0
+
+## 📝 Key Implementation Details
+
+### WebView Configuration
+```dart
+WebViewController()
+  ..setJavaScriptMode(JavaScriptMode.unrestricted)
+  ..setBackgroundColor(const Color(0xFFF3F4F6))
+  ..setNavigationDelegate(NavigationDelegate(...))
+  ..loadRequest(Uri.parse(url))
+```
+
+### JavaScript Injection
+The app injects JavaScript to hide non-essential page elements and display only the circulars table:
+```javascript
+var table = document.getElementById('ctl00_ContentPlaceHolder1_grdCircular');
+// JavaScript to hide other elements and style the table
+```
+
+## 🔐 Security & Best Practices
+
+- Uses Material Design 3 for modern UI standards
+- Proper error handling for network requests
+- Safe navigation in WebView
+- URL validation before launching external links
+
+## 📈 Future Enhancements
+
+- [ ] Offline caching for circulars
+- [ ] Push notifications for new circulars
+- [ ] Search and filter functionality
+- [ ] Circular categories and tags
+- [ ] PDF preview within the app
+- [ ] Advanced attendance analytics
+- [ ] Note-taking feature integration
+- [ ] Dark mode support
+
+## 🐛 Known Issues
+
+- WebView content may take a few seconds to load on first startup
+- Some circular PDFs may not open directly in the app (redirects to browser)
+
+## 🤝 Contributing
+
+Contributions are welcome! Please feel free to submit a Pull Request.
+
+## 📄 License
+
+This project is licensed under the MIT License - see the LICENSE file for details.
+
+## 👨‍💻 Author
+
+**Shubham Pandey**
+- GitHub: [@shubham-pandey](https://github.com/shubham-pandey)
+
+## 📧 Support
+
+For support, email support@markpage.com or open an issue in the repository.
+
+## 🙏 Acknowledgments
+
+- Dr. A.P.J. Abdul Kalam Technical University for the circulars data
+- Flutter and Dart communities for excellent documentation
+- Material Design team for UI/UX guidelines
+
+---
+
+**Last Updated**: January 23, 2026
+
+**Status**: 🟢 Active Development
