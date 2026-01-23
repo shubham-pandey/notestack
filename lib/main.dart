@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:markpage/screens/home_screen.dart';
+import 'package:markpage/screens/login_screen.dart';
 
 void main() {
   runApp(const MyApp());
@@ -17,7 +18,7 @@ class MyApp extends StatelessWidget {
         useMaterial3: true,
       ),
       debugShowCheckedModeBanner: false,
-      home: const HomeScreen(),
+      home: const LoginPage(),
     );
   }
 }
