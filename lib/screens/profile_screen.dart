@@ -22,7 +22,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.initState();
     _usernameController = TextEditingController(text: widget.username);
     _bioController =
-        TextEditingController(text: 'Hello! I\'m using MarkPage');
+        TextEditingController(text: 'Hello! I\'m using NoteStack');
   }
 
   @override
@@ -108,11 +108,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(height: 8),
               // Email (read-only)
               Text(
-                '${widget.username}@markpage.com',
-                style: const TextStyle(
-                  fontSize: 14,
-                  color: Colors.grey,
-                ),
+                '${widget.username}@notestack.com',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Colors.grey,
+                    ),
               ),
               const SizedBox(height: 24),
               // Bio section

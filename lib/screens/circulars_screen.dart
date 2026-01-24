@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
+import 'dart:io' show File, Platform; // Import File and Platform
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
+import 'package:path/path.dart' as path;
 
 class CircularsScreen extends StatefulWidget {
   final String? url;
@@ -13,10 +18,12 @@ class CircularsScreen extends StatefulWidget {
 class _CircularsScreenState extends State<CircularsScreen> {
   late final WebViewController _controller;
   bool _isLoading = true;
+  String? _localFilePath;
 
   @override
   void initState() {
     super.initState();
+    _checkForCachedFile();
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(const Color(0xFFF3F4F6))
@@ -71,6 +78,53 @@ class _CircularsScreenState extends State<CircularsScreen> {
           widget.url ?? 'https://erp.aktu.ac.in/Webpages/Public/Circular/frmCircularForWebsite.aspx'));
   }
 
+  Future<void> _checkForCachedFile() async {
+    if (widget.url == null) return;
+    
+    try {
+      final filename = path.basename(Uri.parse(widget.url!).path);
+      final dir = await getApplicationDocumentsDirectory();
+      final file = File('${dir.path}/$filename');
+      
+      if (await file.exists()) {
+        setState(() {
+          _localFilePath = file.path;
+        });
+        debugPrint('File found in cache: $_localFilePath');
+      } else {
+        // Automatically download to cache if not exists
+        _downloadAndCacheFile();
+      }
+    } catch (e) {
+      debugPrint('Error checking cache: $e');
+    }
+  }
+
+  Future<void> _downloadAndCacheFile() async {
+    if (widget.url == null) return;
+
+    try {
+      debugPrint('Downloading file to cache...');
+      final response = await http.get(Uri.parse(widget.url!));
+      
+      if (response.statusCode == 200) {
+        final filename = path.basename(Uri.parse(widget.url!).path);
+        final dir = await getApplicationDocumentsDirectory();
+        final file = File('${dir.path}/$filename');
+        await file.writeAsBytes(response.bodyBytes);
+        
+        if (mounted) {
+          setState(() {
+            _localFilePath = file.path;
+          });
+          debugPrint('File downloaded and cached: $_localFilePath');
+        }
+      }
+    } catch (e) {
+      debugPrint('Error downloading file: $e');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -89,6 +143,61 @@ class _CircularsScreenState extends State<CircularsScreen> {
           icon: const Icon(Icons.arrow_back, color: Colors.black),
           onPressed: () => Navigator.pop(context),
         ),
+        actions: [
+          if (widget.url != null)
+            Builder(
+              builder: (context) {
+                return IconButton(
+                  icon: Icon(
+                    Platform.isIOS ? Icons.ios_share : Icons.share,
+                    color: Colors.black,
+                  ),
+                  onPressed: () async {
+                    debugPrint('Share button clicked.');
+
+                    try {
+                      // Prioritize sharing the local file if available
+                      if (_localFilePath != null && await File(_localFilePath!).exists()) {
+                        debugPrint('Sharing local file: $_localFilePath');
+                        
+                        final xFile = XFile(_localFilePath!);
+                        
+                        // Getting the RenderBox for iPad compatibility (sharePositionOrigin)
+                        final box = context.findRenderObject() as RenderBox?;
+                        final rect = box != null ? box.localToGlobal(Offset.zero) & box.size : null;
+
+                        final result = await Share.shareXFiles(
+                          [xFile],
+                          sharePositionOrigin: rect,
+                        );
+                        debugPrint('File shared. Result: ${result.status}');
+                      } else {
+                        // Fallback to sharing URL if file download failed/pending
+                        final urlToShare = widget.url!;
+                        debugPrint('Local file not ready. Sharing URL: $urlToShare');
+
+                        final box = context.findRenderObject() as RenderBox?;
+                        final rect = box != null ? box.localToGlobal(Offset.zero) & box.size : null;
+
+                        await Share.share(
+                          'Check out this circular: $urlToShare',
+                          sharePositionOrigin: rect,
+                        );
+                      }
+                    } catch (e, stackTrace) {
+                      debugPrint('Error sharing content: $e');
+                      debugPrint('Stack trace: $stackTrace');
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Failed to share: $e')),
+                        );
+                      }
+                    }
+                  },
+                );
+              }
+            ),
+        ],
       ),
       body: Stack(
         children: [

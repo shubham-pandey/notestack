@@ -1,4 +1,4 @@
-# MarkPage - NoteStack
+# NoteStack
 
 A modern Flutter application designed to help students stay on top of their studies with easy access to resources, attendance tracking, and AKTU circulars.
 
@@ -14,33 +14,45 @@ A modern Flutter application designed to help students stay on top of their stud
 
 ## 📋 Features
 
-- **Welcome Dashboard**: A clean and intuitive home screen with quick access to key features
-- **Resources Section**: Access to notes and past year question papers (PYQs)
-- **Attendance Tracking**: Manual attendance tracking for better academic management
-- **AKTU Circulars**: Real-time display of the latest circulars from Dr. A.P.J. Abdul Kalam Technical University
-- **User Profile**: Complete profile management with editing capabilities
-- **Authentication**: Google Sign-in support for secure access
+- **Welcome Dashboard**: A clean and intuitive home screen with quick access to key features.
+- **Resources Section**: Access to notes and past year question papers (PYQs).
+- **Attendance Tracking**: Manual attendance tracking for better academic management.
+- **Live AKTU Circulars**: 
+    - Real-time scraping of circulars from the official university website.
+    - **Smart Background Sync**: Automatically checks for new circulars in the background.
+    - **Offline Access**: Circulars and PDF files are cached locally for viewing without internet.
+    - **PDF Sharing**: Share circular PDFs directly via native system share sheet.
+- **User Profile**: Complete profile management with editing capabilities.
+- **Authentication**: Secure access via Google Sign-in.
 
 ## 🏗️ Project Structure
 
 ```
 lib/
 ├── main.dart                 # App entry point
-└── screens/
-    ├── home_screen.dart      # Main dashboard with circulars
-    ├── login_screen.dart     # Authentication screen
-    └── profile_screen.dart   # User profile management
+├── models/
+│   └── circular.dart         # Data model for circulars
+├── screens/
+│   ├── home_screen.dart      # Main dashboard
+│   ├── aktu_live_circulars_screen.dart # Live circulars with sync logic
+│   ├── circulars_screen.dart # PDF viewer with sharing
+│   ├── login_screen.dart     # Authentication screen
+│   └── profile_screen.dart   # User profile management
+└── services/
+    ├── supabase_service.dart # Supabase database interaction
+    └── aktu_scraper_service.dart # Web scraping logic
 ```
 
 ## 🛠️ Tech Stack
 
 - **Framework**: Flutter
 - **Language**: Dart
+- **Backend**: Supabase (Database & Authentication)
+- **Web Scraping**: `webview_flutter` with JavaScript injection
+- **Networking**: `http` & `dio` for API calls and file downloads
+- **Local Storage**: `path_provider` for caching PDFs
+- **Sharing**: `share_plus` for native file sharing
 - **State Management**: StatefulWidget/StatelessWidget
-- **Networking**: `http` package for API calls
-- **HTML Parsing**: `html` package for parsing web content
-- **WebView**: `webview_flutter` for displaying web content
-- **URL Launcher**: `url_launcher` for opening links
 - **Platform**: iOS, Android, Web, macOS, Linux, Windows
 
 ## 📦 Dependencies
@@ -49,33 +61,38 @@ lib/
 dependencies:
   flutter:
     sdk: flutter
+  # Networking & Scraping
   http: ^1.2.1
   html: ^0.15.4
-  url_launcher: ^6.3.0
   webview_flutter: ^4.8.0
+  # Backend
+  supabase_flutter: ^2.2.0
+  flutter_dotenv: ^5.1.0
+  # Utilities
+  url_launcher: ^6.3.0
+  share_plus: ^12.0.1
+  path_provider: ^2.1.2
+  permission_handler: ^11.3.0
+  intl: ^0.19.0
+  # UI
+  cupertino_icons: ^1.0.8
 ```
 
 ## 🚀 Getting Started
 
-### Prerequisites
-- Flutter SDK (version 3.x or higher)
-- Dart SDK
-- Xcode (for iOS) or Android Studio (for Android)
+1.  **Clone the repository**
 
-### Installation
+    ```bash
+    git clone https://github.com/shubham-pandey/notestack.git
+    cd notestack
+    ```
 
-1. Clone the repository:
-```bash
-git clone https://github.com/shubham-pandey/markpage.git
-cd markpage
-```
-
-2. Install dependencies:
+2.  **Install dependencies**
 ```bash
 flutter pub get
 ```
 
-3. Run the app:
+3.  **Run the app**
 ```bash
 flutter run
 ```
@@ -235,9 +252,9 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 **Shubham Pandey**
 - GitHub: [@shubham-pandey](https://github.com/shubham-pandey)
 
-## 📧 Support
+## 📞 Support
 
-For support, email support@markpage.com or open an issue in the repository.
+For support, email support@notestack.com or open an issue in the repository.
 
 ## 🙏 Acknowledgments
 
