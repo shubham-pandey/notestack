@@ -312,38 +312,68 @@ class _AktuLiveCircularsScreenState extends State<AktuLiveCircularsScreen> {
           else if (_allCirculars.isEmpty)
              const Center(child: Text("No circulars found."))
           else
-            RefreshIndicator(
-              onRefresh: () async {
-                setState(() {
-                   _isBackgroundSyncing = true;
-                   _syncProgress = 0.0;
-                   _retryCount = 0;
-                   _extractionStarted = false;
-                });
-                _controller.reload();
-              },
-              child: ListView.builder(
-                itemCount: _filteredCirculars.length,
-                itemBuilder: (context, index) {
-                  final circular = _filteredCirculars[index];
-                  return Card(
-                    margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    child: ListTile(
-                      title: Text(circular.title),
-                      subtitle: Text('${circular.issueDate} • ${circular.department ?? "General"}'),
-                      trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-                      onTap: () {
-                         Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => CircularsScreen(url: circular.pdfUrl),
-                            ),
-                         );
-                      },
+            Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  child: TextField(
+                    controller: _searchController,
+                    decoration: InputDecoration(
+                      hintText: 'Search circulars...',
+                      prefixIcon: const Icon(Icons.search, color: Colors.grey),
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
+                      contentPadding: EdgeInsets.zero,
                     ),
-                  );
-                },
-              ),
+                  ),
+                ),
+                Expanded(
+                  child: RefreshIndicator(
+                    onRefresh: () async {
+                      setState(() {
+                         _isBackgroundSyncing = true;
+                         _syncProgress = 0.0;
+                         _retryCount = 0;
+                         _extractionStarted = false;
+                      });
+                      _controller.reload();
+                    },
+                    child: _filteredCirculars.isEmpty 
+                      ? ListView(
+                          children: const [
+                            SizedBox(height: 50),
+                            Center(child: Text("No matching circulars found.")),
+                          ],
+                        )
+                      : ListView.builder(
+                        itemCount: _filteredCirculars.length,
+                        itemBuilder: (context, index) {
+                          final circular = _filteredCirculars[index];
+                          return Card(
+                            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                            child: ListTile(
+                              title: Text(circular.title),
+                              subtitle: Text('${circular.issueDate} • ${circular.department ?? "General"}'),
+                              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                              onTap: () {
+                                 Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) => CircularsScreen(url: circular.pdfUrl),
+                                    ),
+                                 );
+                              },
+                            ),
+                          );
+                        },
+                      ),
+                  ),
+                ),
+              ],
             ),
         ],
       ),
