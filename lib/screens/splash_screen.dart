@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:notestack/screens/home_screen.dart';
-import 'aktu_live_circulars_screen.dart'; // UPDATE THIS IMPORT to point to your Home Screen file
 
 class SplashScreen extends StatefulWidget {
-  const SplashScreen({super.key});
+  final Widget next;
+
+  const SplashScreen({
+    super.key,
+    required this.next,
+  });
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
@@ -19,7 +22,6 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   void initState() {
     super.initState();
 
-    // Animation setup
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1500),
@@ -35,10 +37,9 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
 
     _controller.forward();
 
-    // Navigate to Home Screen after 3 seconds
     Timer(const Duration(seconds: 3), () {
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (context) => const HomeScreen()),
+  MaterialPageRoute(builder: (context) => widget.next),
       );
     });
   }
@@ -61,22 +62,21 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                // App Logo (Using Icon for now, replace with Image.asset if you have one)
                 Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
                     color: Colors.blue.shade50,
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(
-                    Icons.school_rounded, 
-                    size: 80, 
-                    color: Colors.blue.shade800
+                  child: Image.asset(
+                    'assets/icon/app_icon.png',
+                    width: 80,
+                    height: 80,
+                    fit: BoxFit.contain,
                   ),
                 ),
                 const SizedBox(height: 24),
                 
-                // App Name
                 const Text(
                   "NoteStack",
                   style: TextStyle(
@@ -89,7 +89,6 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                 
                 const SizedBox(height: 48),
                 
-                // Loading Indicator
                 const SizedBox(
                   width: 24, 
                   height: 24, 

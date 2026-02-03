@@ -64,7 +64,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Profile Picture
               const SizedBox(height: 20),
               Container(
                 width: 120,
@@ -82,7 +81,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
               const SizedBox(height: 24),
-              // Username
               _isEditing
                   ? TextField(
                       controller: _usernameController,
@@ -106,7 +104,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
               const SizedBox(height: 8),
-              // Email (read-only)
               Text(
                 '${widget.username}@notestack.com',
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -114,7 +111,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
               ),
               const SizedBox(height: 24),
-              // Bio section
               const Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
@@ -152,7 +148,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
               const SizedBox(height: 32),
-              // Account Info
               const Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
@@ -168,7 +163,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
               _buildInfoTile('Posts', '12'),
               _buildInfoTile('Followers', '45'),
               const SizedBox(height: 32),
-              // Danger Zone
               const Align(
                 alignment: Alignment.centerLeft,
                 child: Text(

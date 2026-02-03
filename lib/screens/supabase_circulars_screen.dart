@@ -68,7 +68,6 @@ class _SupabaseCircularsScreenState extends State<SupabaseCircularsScreen> {
       ),
       body: Column(
         children: [
-          // Search bar
           Padding(
             padding: const EdgeInsets.all(16),
             child: TextField(
@@ -87,7 +86,6 @@ class _SupabaseCircularsScreenState extends State<SupabaseCircularsScreen> {
               ),
             ),
           ),
-          // Circulars list
           Expanded(
             child: FutureBuilder<List<Circular>>(
               future: _circularsFuture,
@@ -158,7 +156,6 @@ class _CircularCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Title
               Text(
                 circular.title,
                 style: const TextStyle(
@@ -170,7 +167,6 @@ class _CircularCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: 8),
-              // Description
               Text(
                 circular.description,
                 style: const TextStyle(
@@ -181,7 +177,6 @@ class _CircularCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: 12),
-              // Date and Department
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -214,7 +209,6 @@ class _CircularCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              // View button
               Align(
                 alignment: Alignment.centerRight,
                 child: ElevatedButton.icon(

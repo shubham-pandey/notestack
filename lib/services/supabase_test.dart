@@ -5,10 +5,8 @@ class SupabaseTest {
     try {
       final supabase = Supabase.instance.client;
       
-      // Test 1: Get table info
       print('Testing Supabase connection...');
       
-      // Test 2: Try to fetch data
       final response = await supabase
           .from('circulars')
           .select()

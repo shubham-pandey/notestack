@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'dart:io' show File, Platform; // Import File and Platform
+import 'dart:io' show File, Platform;
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:http/http.dart' as http;
@@ -38,7 +38,6 @@ class _CircularsScreenState extends State<CircularsScreen> {
             }
           },
           onPageFinished: (String url) async {
-            // Inject JavaScript to show only the table and zoom it to fill padding
             await _controller.runJavaScript("""
               var table = document.getElementById('ctl00_ContentPlaceHolder1_grdCircular');
               if (table) {
@@ -92,7 +91,6 @@ class _CircularsScreenState extends State<CircularsScreen> {
         });
         debugPrint('File found in cache: $_localFilePath');
       } else {
-        // Automatically download to cache if not exists
         _downloadAndCacheFile();
       }
     } catch (e) {
@@ -156,13 +154,11 @@ class _CircularsScreenState extends State<CircularsScreen> {
                     debugPrint('Share button clicked.');
 
                     try {
-                      // Prioritize sharing the local file if available
                       if (_localFilePath != null && await File(_localFilePath!).exists()) {
                         debugPrint('Sharing local file: $_localFilePath');
                         
                         final xFile = XFile(_localFilePath!);
                         
-                        // Getting the RenderBox for iPad compatibility (sharePositionOrigin)
                         final box = context.findRenderObject() as RenderBox?;
                         final rect = box != null ? box.localToGlobal(Offset.zero) & box.size : null;
 
@@ -172,7 +168,6 @@ class _CircularsScreenState extends State<CircularsScreen> {
                         );
                         debugPrint('File shared. Result: ${result.status}');
                       } else {
-                        // Fallback to sharing URL if file download failed/pending
                         final urlToShare = widget.url!;
                         debugPrint('Local file not ready. Sharing URL: $urlToShare');
 

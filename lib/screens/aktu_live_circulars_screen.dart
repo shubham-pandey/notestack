@@ -16,18 +16,16 @@ class AktuLiveCircularsScreen extends StatefulWidget {
 class _AktuLiveCircularsScreenState extends State<AktuLiveCircularsScreen> {
   final SupabaseService _supabaseService = SupabaseService();
   
-  // -- UI State --
   List<Circular> _allCirculars = [];
   List<Circular> _filteredCirculars = [];
   final TextEditingController _searchController = TextEditingController();
   
-  // -- Sync/WebView State --
   late final WebViewController _controller;
   bool _isBackgroundSyncing = true;
-  double _syncProgress = 0.0; // Track progress
+  double _syncProgress = 0.0;
   int _retryCount = 0;
   bool _extractionStarted = false;
-  Timer? _refreshTimer; // Timer for periodic refresh
+  Timer? _refreshTimer;
 
   @override
   void initState() {
@@ -35,7 +33,6 @@ class _AktuLiveCircularsScreenState extends State<AktuLiveCircularsScreen> {
     _searchController.addListener(_onSearchChanged);
     _loadCachedData();
     _initializeWebView();
-    // Start periodic background refresh
     _startBackgroundRefresh();
   }
 
@@ -61,13 +58,11 @@ class _AktuLiveCircularsScreenState extends State<AktuLiveCircularsScreen> {
           onProgress: (progress) {
             if (mounted && _isBackgroundSyncing) {
               setState(() {
-                // Map loading progress to 0.0 - 0.5 range
                 _syncProgress = (progress / 100) * 0.5;
               });
             }
           },
           onPageStarted: (url) {
-            // Started loading
           },
           onPageFinished: (url) {
             if (mounted) setState(() => _syncProgress = 0.5);
@@ -92,7 +87,6 @@ class _AktuLiveCircularsScreenState extends State<AktuLiveCircularsScreen> {
     if (_retryCount >= 15) { 
       if (mounted) {
         setState(() => _isBackgroundSyncing = false);
-        // Show error only if no data at all
         if (_allCirculars.isEmpty) {
            ScaffoldMessenger.of(context).showSnackBar(
              const SnackBar(content: Text('Failed to load circulars. Please check your connection.')),
@@ -103,7 +97,6 @@ class _AktuLiveCircularsScreenState extends State<AktuLiveCircularsScreen> {
     }
 
     _retryCount++;
-    // Background sync - no progress updating needed here
 
     try {
       const jsQuery = """
@@ -158,7 +151,6 @@ class _AktuLiveCircularsScreenState extends State<AktuLiveCircularsScreen> {
         return;
       }
 
-      // --- Data Found ---
       
       int addedCount = 0;
       int total = data.length;
@@ -168,7 +160,6 @@ class _AktuLiveCircularsScreenState extends State<AktuLiveCircularsScreen> {
       for (var i = 0; i < total; i++) {
         var item = data[i];
         
-        // Update progress based on processed items (map to 0.6 - 1.0)
         if (mounted) {
           setState(() {
             _syncProgress = 0.6 + ((i / total) * 0.4);
@@ -213,7 +204,6 @@ class _AktuLiveCircularsScreenState extends State<AktuLiveCircularsScreen> {
             addedCount++;
           }
         } catch (e) {
-          // ignore error
         }
       }
 
@@ -258,12 +248,11 @@ class _AktuLiveCircularsScreenState extends State<AktuLiveCircularsScreen> {
   }
 
   void _startBackgroundRefresh() {
-    // Refresh every 30 seconds if syncing is finished
     _refreshTimer = Timer.periodic(const Duration(seconds: 30), (timer) {
       if (!_isBackgroundSyncing && mounted) {
         setState(() {
           _isBackgroundSyncing = true;
-          _syncProgress = 0.0; // Reset progress
+          _syncProgress = 0.0;
           _retryCount = 0;
           _extractionStarted = false;
         });
@@ -292,7 +281,7 @@ class _AktuLiveCircularsScreenState extends State<AktuLiveCircularsScreen> {
             ? PreferredSize(
                 preferredSize: const Size.fromHeight(2.0),
                 child: LinearProgressIndicator(
-                  value: _syncProgress, // Use determinate progress
+                  value: _syncProgress,
                   minHeight: 2.0,
                 ),
               )
@@ -300,7 +289,6 @@ class _AktuLiveCircularsScreenState extends State<AktuLiveCircularsScreen> {
       ),
       body: Stack(
         children: [
-          // Hidden WebView for scraping
           SizedBox(
             height: 1, 
             width: 1, 

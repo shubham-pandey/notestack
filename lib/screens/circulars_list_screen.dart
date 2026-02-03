@@ -32,7 +32,6 @@ class _CircularsListScreenState extends State<CircularsListScreen> {
             }
           },
           onPageFinished: (String url) async {
-            // Inject JavaScript to show only the table and zoom it to fill padding
             await _controller.runJavaScript("""
               var table = document.getElementById('ctl00_ContentPlaceHolder1_grdCircular');
               if (table) {
@@ -67,7 +66,6 @@ class _CircularsListScreenState extends State<CircularsListScreen> {
             debugPrint('WebView Error: ${error.description}');
           },
           onNavigationRequest: (NavigationRequest request) {
-            // If user clicks a link to view PDF/details, navigate to CircularsScreen
             if (request.url.contains('pdf') || request.url.contains('circular')) {
               Navigator.push(
                 context,
@@ -85,14 +83,12 @@ class _CircularsListScreenState extends State<CircularsListScreen> {
           'https://erp.aktu.ac.in/Webpages/Public/Circular/frmCircularForWebsite.aspx'));
   }
 
-  /// Manual sync function to trigger Edge Function
   Future<void> _manualSync() async {
     try {
       setState(() {
         _isSyncing = true;
       });
 
-      // Show loading dialog
       if (mounted) {
         showDialog(
           context: context,
@@ -115,12 +111,11 @@ class _CircularsListScreenState extends State<CircularsListScreen> {
         );
       }
 
-      // Invoke the Edge Function
       final response = await Supabase.instance.client.functions
           .invoke('sync-aktu-circulars');
 
       if (mounted) {
-        Navigator.pop(context); // Close loading dialog
+  Navigator.pop(context);
       }
 
       if (response.status == 200) {
@@ -133,7 +128,6 @@ class _CircularsListScreenState extends State<CircularsListScreen> {
             ),
           );
           
-          // Reload the WebView to show updated data
           await _controller.reload();
         }
       } else {
@@ -149,7 +143,7 @@ class _CircularsListScreenState extends State<CircularsListScreen> {
       }
     } catch (e) {
       if (mounted) {
-        Navigator.pop(context); // Close loading dialog if open
+  Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('❌ Error: $e'),
@@ -186,7 +180,6 @@ class _CircularsListScreenState extends State<CircularsListScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         actions: [
-          // Sync button in AppBar
           Padding(
             padding: const EdgeInsets.only(right: 8.0),
             child: IconButton(

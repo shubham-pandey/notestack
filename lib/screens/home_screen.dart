@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'aktu_live_circulars_screen.dart';
+import 'package:notestack/screens/resources/resource_selection_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -29,7 +30,6 @@ class _HomeScreenState extends State<HomeScreen> {
         slivers: [
           CupertinoSliverRefreshControl(
             onRefresh: () async {
-              // TODO: Implement refresh functionality
             },
           ),
           SliverPadding(
@@ -64,7 +64,14 @@ class _HomeScreenState extends State<HomeScreen> {
                       title: 'Resources',
                       subtitle: 'Notes & PYQs',
                       color: Colors.blue,
-                      onTap: () {},
+                      onTap: () {
+                         Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const ResourceSelectionScreen(),
+                            ),
+                         );
+                      },
                     ),
                     _ActionCard(
                       icon: Icons.check_circle_outline,

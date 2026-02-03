@@ -35,12 +35,10 @@ class _AktuSyncWebViewState extends State<AktuSyncWebView> {
             if (mounted) setState(() => _status = "Loading page...");
           },
           onPageFinished: (String url) {
-            // Initiate the scanning loop once page claims to be loaded
             if (mounted) setState(() => _status = "Waiting for data...");
             _startExtractionLoop();
           },
           onWebResourceError: (WebResourceError error) {
-            // Ignore benign resource errors
             print("WebView Sync Error: ${error.description}");
           },
         ),
@@ -49,7 +47,6 @@ class _AktuSyncWebViewState extends State<AktuSyncWebView> {
   }
 
   void _startExtractionLoop() {
-    // Check if we are already saving to avoid double-processing
     if (_isSaving) return;
     _retryCount = 0;
     _attemptExtraction();
@@ -58,7 +55,6 @@ class _AktuSyncWebViewState extends State<AktuSyncWebView> {
   Future<void> _attemptExtraction() async {
     if (!mounted || _isSaving) return;
 
-    // Retry for ~30 seconds (15 attempts * 2s)
     if (_retryCount >= 15) { 
       if (mounted) setState(() => _status = "Timed out. Could not find circulars table.");
       return;
@@ -68,7 +64,6 @@ class _AktuSyncWebViewState extends State<AktuSyncWebView> {
     if (mounted) setState(() => _status = "Scanning page... (Attempt $_retryCount)");
 
     try {
-      // PRECISE JS QUERY based on your HTML snippet
       const jsQuery = """
         (function() {
           // 1. Target the specific table ID from your source code
@@ -119,7 +114,6 @@ class _AktuSyncWebViewState extends State<AktuSyncWebView> {
       final result = await _controller.runJavaScriptReturningResult(jsQuery);
       
       String jsonStr = result.toString();
-      // Cleanup cleanup
       if (jsonStr.startsWith('"') && jsonStr.endsWith('"')) {
         jsonStr = jsonStr.substring(1, jsonStr.length - 1);
         jsonStr = jsonStr.replaceAll(r'\"', '"').replaceAll(r'\\', r'\');
@@ -129,7 +123,6 @@ class _AktuSyncWebViewState extends State<AktuSyncWebView> {
       try {
         data = jsonDecode(jsonStr);
       } catch (e) {
-        // Parsing failed, ignore
       }
       
       if (data.isEmpty) {
@@ -138,7 +131,6 @@ class _AktuSyncWebViewState extends State<AktuSyncWebView> {
         return;
       }
 
-      // --- Data Found! Start Saving ---
       if (mounted) setState(() {
         _isSaving = true;
         _status = "Found ${data.length} circulars! Saving...";
@@ -158,7 +150,6 @@ class _AktuSyncWebViewState extends State<AktuSyncWebView> {
 
           print("🔹 Processing item ${i+1}: $title ($dateStr)");
 
-          // Parse date: "22-Jan-2026" -> ISO Format
           String isoDate = DateTime.now().toIso8601String();
           try {
              final parts = dateStr.toString().split('-');
@@ -182,7 +173,6 @@ class _AktuSyncWebViewState extends State<AktuSyncWebView> {
 
           String department = dept.toString().length > 2 ? dept : 'General';
           
-          // Check if exists
           print("   Checking duplicate...");
           final existing = await _supabaseService.client
               .from('circulars')
@@ -190,7 +180,7 @@ class _AktuSyncWebViewState extends State<AktuSyncWebView> {
               .eq('title', title)
               .eq('issue_date', isoDate)
               .maybeSingle()
-              .timeout(const Duration(seconds: 5)); // Add timeout
+              .timeout(const Duration(seconds: 5));
 
           if (existing == null) {
             print("   ✨ Inserting new record...");
@@ -209,10 +199,8 @@ class _AktuSyncWebViewState extends State<AktuSyncWebView> {
         } catch (e, stack) {
           print("❌ Error saving item $i: $e");
           print(stack);
-          // Continue to next item even if this one fails
         }
         
-        // Update UI occasionally
         if (mounted && i % 2 == 0) {
            setState(() => _status = "Saving ${i+1}/${data.length}...");
         }
@@ -246,11 +234,10 @@ class _AktuSyncWebViewState extends State<AktuSyncWebView> {
       backgroundColor: Colors.white,
       appBar: AppBar(
         title: const Text("Syncing AKTU Data"), 
-        automaticallyImplyLeading: false, // Prevent back during sync
+  automaticallyImplyLeading: false,
       ),
       body: Stack(
         children: [
-          // Keep WebView active but minimally visible
           SizedBox(
             height: 1, 
             width: 1, 

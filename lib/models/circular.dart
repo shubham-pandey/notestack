@@ -17,7 +17,6 @@ class Circular {
     required this.createdAt,
   });
 
-  // Convert JSON to Circular object
   factory Circular.fromJson(Map<String, dynamic> json) {
     return Circular(
       id: json['id'] ?? 0,
@@ -32,7 +31,6 @@ class Circular {
     );
   }
 
-  // Convert Circular object to JSON
   Map<String, dynamic> toJson() {
     return {
       'id': id,

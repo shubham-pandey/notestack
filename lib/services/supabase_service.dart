@@ -10,10 +10,8 @@ class SupabaseService {
 
   SupabaseService._internal();
 
-  // Get Supabase client
   SupabaseClient get client => Supabase.instance.client;
 
-  // Initialize Supabase
   static Future<void> initialize(String url, String anonKey) async {
     try {
       print('[Supabase] Initializing with URL: $url');
@@ -33,7 +31,6 @@ class SupabaseService {
     }
   }
 
-  // Fetch all circulars
   Future<List<Circular>> fetchCirculars() async {
     try {
       print('[Supabase] Starting to fetch circulars...');
@@ -66,7 +63,6 @@ class SupabaseService {
     }
   }
 
-  // Fetch circular by ID
   Future<Circular?> fetchCircularById(int id) async {
     try {
       print('[Supabase] Fetching circular by ID: $id');
@@ -88,7 +84,6 @@ class SupabaseService {
     }
   }
 
-  // Search circulars by title
   Future<List<Circular>> searchCirculars(String query) async {
     try {
       print('[Supabase] Searching circulars with query: $query');
@@ -113,7 +108,6 @@ class SupabaseService {
     }
   }
 
-  // Create a new circular (admin only)
   Future<bool> createCircular(Circular circular) async {
     try {
       print('[Supabase] Creating new circular: ${circular.title}');
@@ -131,7 +125,6 @@ class SupabaseService {
     }
   }
 
-  // Update circular (admin only)
   Future<bool> updateCircular(int id, Circular circular) async {
     try {
       print('[Supabase] Updating circular ID: $id');
@@ -152,7 +145,6 @@ class SupabaseService {
     }
   }
 
-  // Delete circular (admin only)
   Future<bool> deleteCircular(int id) async {
     try {
       print('[Supabase] Deleting circular ID: $id');

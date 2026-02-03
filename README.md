@@ -23,7 +23,7 @@ A modern Flutter application designed to help students stay on top of their stud
     - **Offline Access**: Circulars and PDF files are cached locally for viewing without internet.
     - **PDF Sharing**: Share circular PDFs directly via native system share sheet.
 - **User Profile**: Complete profile management with editing capabilities.
-- **Authentication**: Secure access via Google Sign-in.
+- **Authentication**: Secure access via email/password.
 
 ## 🏗️ Project Structure
 
@@ -101,7 +101,7 @@ flutter run
 
 
 ### Login Screen
-- Google Sign-in integration
+- Email/password sign-in
 - Clean and modern UI
 
 ![Login Screen](lib/screenshots/login_screen.png)
