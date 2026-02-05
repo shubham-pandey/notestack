@@ -350,9 +350,16 @@ class ProfileScreen extends ConsumerWidget {
               child: const Text('Cancel'),
             ),
             TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext);
-                ref.read(authNotifierProvider.notifier).signOut();
+              onPressed: () async {
+                Navigator.pop(dialogContext); // Close dialog
+                
+                // Sign out
+                await ref.read(authNotifierProvider.notifier).signOut();
+                
+                // Navigate back to root (removes all screens from stack)
+                if (context.mounted) {
+                  Navigator.of(context).popUntil((route) => route.isFirst);
+                }
               },
               style: TextButton.styleFrom(foregroundColor: Colors.red),
               child: const Text('Sign Out'),
