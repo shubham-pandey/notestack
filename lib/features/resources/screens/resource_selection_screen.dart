@@ -16,7 +16,7 @@ class _ResourceSelectionScreenState extends State<ResourceSelectionScreen> {
   String? _selectedSemester;
   String? _selectedBranch;
 
-  bool get _isFirstYear => _selectedSemester == '1' || _selectedSemester == '2';
+  bool get _isFirstYear => _selectedSemester == '1st Year' || _selectedSemester == '1' || _selectedSemester == '2';
 
   void _navigateToNext() {
     final effectiveBranch = _isFirstYear ? 'Common' : _selectedBranch!;
@@ -79,7 +79,10 @@ class _ResourceSelectionScreenState extends State<ResourceSelectionScreen> {
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                 ),
                 items: ResourceData.semesters
-                    .map((s) => DropdownMenuItem(value: s, child: Text('Semester $s')))
+                    .map((s) => DropdownMenuItem(
+                          value: s,
+                          child: Text(s == '1st Year' ? '1st Year' : 'Semester $s'),
+                        ))
                     .toList(),
                 onChanged: (val) {
                   setState(() {

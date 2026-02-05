@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:notestack/core/data/resource_data.dart';
 import 'subject_list_screen.dart';
 import '../widgets/app_page_route.dart';
 
@@ -81,16 +83,57 @@ class ResourceTypeScreen extends StatelessWidget {
   }
 
   void _navigateToSubjects(BuildContext context, String resourceType) {
-      pushAnimated(
-        context,
-        SubjectListScreen(
-          course: course,
-          semester: semester,
-          branch: branch,
-          resourceType: resourceType,
-        ),
-        transition: AppRouteTransition.slideRight,
-      );
+    // For Syllabus in 1st Year, open directly
+    if (resourceType == 'Syllabus' && semester == '1st Year') {
+      _openSyllabus(context);
+      return;
+    }
+
+    pushAnimated(
+      context,
+      SubjectListScreen(
+        course: course,
+        semester: semester,
+        branch: branch,
+        resourceType: resourceType,
+      ),
+      transition: AppRouteTransition.slideRight,
+    );
+  }
+
+  Future<void> _openSyllabus(BuildContext context) async {
+    final url = ResourceData.firstYearSyllabusUrl;
+    Uri uri;
+    
+    try {
+      uri = Uri.parse(url);
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Invalid syllabus link')),
+        );
+      }
+      return;
+    }
+
+    final canLaunch = await canLaunchUrl(uri);
+    if (!canLaunch) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not open syllabus: $url')),
+        );
+      }
+      return;
+    }
+
+    final launchedExternal = await launchUrl(
+      uri,
+      mode: LaunchMode.externalApplication,
+    );
+
+    if (!launchedExternal) {
+      await launchUrl(uri, mode: LaunchMode.platformDefault);
+    }
   }
 
   Widget _buildResourceCard(BuildContext context, {

@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:notestack/core/providers/auth_provider.dart';
 import 'package:notestack/features/circulars/screens/aktu_live_circulars_screen.dart';
 import 'package:notestack/features/resources/screens/resource_selection_screen.dart';
+import 'package:notestack/features/attendance/screens/attendance_screen.dart';
+import 'package:notestack/shared/widgets/app_drawer.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -12,6 +13,7 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       backgroundColor: const Color(0xFFF3F4F6),
+      drawer: const AppDrawer(),
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
@@ -22,21 +24,6 @@ class HomeScreen extends ConsumerWidget {
             fontWeight: FontWeight.w700,
           ),
         ),
-        actions: [
-          PopupMenuButton<String>(
-            onSelected: (value) {
-              if (value == 'signout') {
-                ref.read(authNotifierProvider.notifier).signOut();
-              }
-            },
-            itemBuilder: (context) => const [
-              PopupMenuItem(
-                value: 'signout',
-                child: Text('Sign out'),
-              ),
-            ],
-          ),
-        ],
       ),
       body: CustomScrollView(
         slivers: [
@@ -90,7 +77,14 @@ class HomeScreen extends ConsumerWidget {
                       title: 'Attendance',
                       subtitle: 'Track manually',
                       color: Colors.green,
-                      onTap: () {},
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const AttendanceScreen(),
+                          ),
+                        );
+                      },
                     ),
                   ],
                 ),
