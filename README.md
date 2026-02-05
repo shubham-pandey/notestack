@@ -2,16 +2,6 @@
 
 A comprehensive academic resource platform designed specifically for AKTU (Dr. A.P.J. Abdul Kalam Technical University) students. Access study materials, track attendance, view previous year questions, and stay updated with university circulars - all in one place.
 
-<p align="center">
-  <img src="lib/screenshots/loading_screen.png" alt="Loading Screen" width="200"/>
-  &nbsp;
-  <img src="lib/screenshots/login_screen.png" alt="Login Screen" width="200"/>
-  &nbsp;
-  <img src="lib/screenshots/home_screen.png" alt="Home Screen" width="200"/>
-  &nbsp;
-  <img src="lib/screenshots/circulars.png" alt="Circulars Screen" width="200"/>
-</p>
-
 ## 📋 Features
 
 ### Core Features
