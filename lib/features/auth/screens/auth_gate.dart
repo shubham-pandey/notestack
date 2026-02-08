@@ -9,8 +9,11 @@ class AuthGate extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final attendanceNotifier = ref.watch(attendanceProvider.notifier);
-    final currentUser = attendanceNotifier.currentUser;
+    // Watch the attendance provider state to trigger rebuilds
+    // when login completes and sets currentUser
+    ref.watch(attendanceProvider);
+    
+    final currentUser = ref.read(attendanceProvider.notifier).currentUser;
     
     if (currentUser != null) {
       return const HomeScreen();
