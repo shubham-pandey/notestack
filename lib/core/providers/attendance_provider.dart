@@ -163,7 +163,7 @@ class AttendanceNotifier extends StateNotifier<AsyncValue<OverallAttendance>> {
                            [attendanceData];
         return _parseAttendanceData(subjectsData);
       }
-    } catch (e, stack) {
+    } catch (e) {
       print('❌ Failed to parse attendance data: $e');
     }
     
@@ -213,6 +213,9 @@ class AttendanceNotifier extends StateNotifier<AsyncValue<OverallAttendance>> {
         // Load attendance
         await loadAttendance();
         
+        // Refresh semester and section with fresh data
+        await refreshSemesterAndSection();
+        
         return {'success': true, 'user': _currentUser};
       }
       
@@ -226,6 +229,9 @@ class AttendanceNotifier extends StateNotifier<AsyncValue<OverallAttendance>> {
   }
 
   Future<void> logout() async {
+    print('═══════════════════════════════════════════');
+    print('🔐 LOGOUT - Clearing all local data');
+    
     _apiService.logout();
     _currentUser = null;
     _hasAttendanceData = false;
@@ -233,11 +239,55 @@ class AttendanceNotifier extends StateNotifier<AsyncValue<OverallAttendance>> {
     final storageService = await _ref.read(erpStorageServiceProvider.future);
     await storageService.clearAll();
     
+    print('✅ All local data cleared');
+    print('   Secure storage: Cleared');
+    print('   SharedPreferences: Cleared');
+    print('   Current user: Nullified');
+    print('═══════════════════════════════════════════');
+    
     state = AsyncValue.data(OverallAttendance.fromSubjects([]));
   }
 
   Future<void> refreshAttendance() async {
     await loadAttendance();
+  }
+
+  Future<void> refreshSemesterAndSection() async {
+    try {
+      if (!_apiService.isAuthenticated || _currentUser == null) {
+        print('❌ Cannot refresh semester/section: Not authenticated');
+        return;
+      }
+
+      final userId = _apiService.userId!;
+      final result = await _apiService.getLatestSemesterAndSection(userId);
+
+      if (result['success'] == true) {
+        // Parse semester safely (API returns it as String)
+        int? parsedSemester;
+        if (result['semester'] != null) {
+          parsedSemester = _parseIntSafely(result['semester']);
+        }
+
+        // Update current user with fresh semester and section using copyWith
+        _currentUser = _currentUser!.copyWith(
+          sectionName: result['sectionName'],
+          semester: parsedSemester,
+        );
+
+        // Save updated profile
+        final storageService = await _ref.read(erpStorageServiceProvider.future);
+        await storageService.saveUserProfile(_currentUser!);
+        
+        print('✅ Semester/Section refreshed successfully');
+        print('   New sectionName: ${_currentUser!.sectionName}');
+        print('   New semester: ${_currentUser!.semester}');
+      } else {
+        print('❌ Failed to refresh semester/section: ${result['error']}');
+      }
+    } catch (e) {
+      print('❌ Error refreshing semester/section: $e');
+    }
   }
 }
 

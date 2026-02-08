@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:notestack/features/circulars/screens/aktu_live_circulars_screen.dart';
 import 'package:notestack/features/resources/screens/resource_selection_screen.dart';
 import 'package:notestack/features/attendance/screens/attendance_screen.dart';
+import 'package:notestack/core/providers/attendance_provider.dart';
 import 'package:notestack/shared/widgets/app_drawer.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -35,12 +36,19 @@ class HomeScreen extends ConsumerWidget {
             padding: const EdgeInsets.all(20),
             sliver: SliverList(
               delegate: SliverChildListDelegate([
-                const Text(
-                  'Welcome 👋',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w600,
-                  ),
+                Consumer(
+                  builder: (context, ref, child) {
+                    final currentUser = ref.read(attendanceProvider.notifier).currentUser;
+                    final firstName = currentUser?.firstName ?? 'User';
+                    
+                    return Text(
+                      'Welcome $firstName',
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    );
+                  },
                 ),
                 const SizedBox(height: 4),
                 const Text(

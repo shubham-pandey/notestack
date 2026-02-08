@@ -320,6 +320,49 @@ class ErpApiService {
 
   /// Get current user ID
   int? get userId => _userId;
+
+  /// Get fresh semester and section data for the user
+  /// Uses the endpoint: /api/User/GetByUserId/{userId}?y=0
+  Future<Map<String, dynamic>> getLatestSemesterAndSection(int userId) async {
+    try {
+      final response = await _dio.get(
+        '/api/User/GetByUserId/$userId',
+        queryParameters: {
+          'y': '0',
+        },
+        options: Options(
+          headers: _buildAuthHeaders(),
+        ),
+      );
+
+      if (response.statusCode == 200) {
+        print('═══════════════════════════════════════');
+        print('📡 FRESH DATA - /api/User/GetByUserId');
+        print('   Name: ${response.data['firstName']} ${response.data['lastName']}');
+        print('   sectionName: \"${response.data['sectionName'] ?? "NULL"}\"');
+        print('   semester: \"${response.data['semester'] ?? "NULL"}\"');
+        print('═══════════════════════════════════════');
+        
+        return {
+          'success': true,
+          'sectionName': response.data['sectionName'],
+          'semester': response.data['semester'],
+          'data': response.data,
+        };
+      }
+
+      return {
+        'success': false,
+        'error': 'Failed to fetch latest semester/section',
+      };
+    } catch (e) {
+      print('❌ Error fetching latest semester/section: $e');
+      return {
+        'success': false,
+        'error': 'Failed to fetch latest semester/section: $e',
+      };
+    }
+  }
 }
 
 // Provider for ERP API service
