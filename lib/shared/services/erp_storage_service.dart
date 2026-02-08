@@ -37,20 +37,39 @@ class ErpStorageService {
 
   /// Save user profile
   Future<void> saveUserProfile(ErpUser user) async {
+    print('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    print('💾 SAVING to SharedPreferences:');
+    print('   User: ${user.fullName}');
+    print('   Batch/Section: ${user.sectionName ?? "NULL"}');
+    print('   Semester: ${user.semester ?? "NULL"}');
+    print('   Subjects: ${user.subjects?.length ?? "NULL"}');
     final jsonString = jsonEncode(user.toJson());
+    print('   JSON size: ${jsonString.length} chars');
     await _prefs.setString(_userProfileKey, jsonString);
+    print('✅ Saved to storage');
+    print('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
   }
 
   /// Get saved user profile
   Future<ErpUser?> getUserProfile() async {
     try {
+      print('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+      print('💾 LOADING from SharedPreferences...');
       final jsonString = _prefs.getString(_userProfileKey);
       if (jsonString != null) {
+        print('   Found stored data (${jsonString.length} chars)');
         final json = jsonDecode(jsonString);
-        return ErpUser.fromJson(json);
+        final user = ErpUser.fromJson(json);
+        print('✅ Loaded from storage');
+        print('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+        return user;
       }
+      print('   No stored profile found');
+      print('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
       return null;
     } catch (e) {
+      print('❌ Error loading user profile: $e');
+      print('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
       return null;
     }
   }

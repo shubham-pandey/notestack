@@ -42,9 +42,17 @@ class AttendanceNotifier extends StateNotifier<AsyncValue<OverallAttendance>> {
           contextId: credentials.contextId,
         );
         _currentUser = userProfile;
+        print('═══════════════════════════════════════════');
+        print('🔄 SESSION RESTORED from storage');
+        print('   User: ${_currentUser!.fullName}');
+        print('   Batch/Section: ${_currentUser!.sectionName ?? "NULL"}');
+        print('   Semester: ${_currentUser!.semester ?? "NULL"}');
+        print('   Subjects: ${_currentUser!.subjects?.length ?? "NULL"}');
+        print('═══════════════════════════════════════════');
         await loadAttendance();
       } else {
         // No saved session, show empty state
+        print('ℹ️ No saved session found');
         state = AsyncValue.data(OverallAttendance.fromSubjects([]));
       }
     } catch (e, stack) {
@@ -107,18 +115,32 @@ class AttendanceNotifier extends StateNotifier<AsyncValue<OverallAttendance>> {
             // Try to parse subject attendance from various possible formats
             final subjectCode = item['subjectCode'] ?? 
                                item['subject_code'] ?? 
+                               item['SubjectCode'] ??
                                item['code'] ?? 
+                               item['Code'] ??
                                'UNKNOWN';
             final subjectName = item['subjectName'] ?? 
                                item['subject_name'] ?? 
+                               item['SubjectName'] ??
                                item['name'] ?? 
+                               item['Name'] ??
                                'Unknown Subject';
             final totalClasses = _parseIntSafely(item['totalClasses'] ?? 
                                                  item['total_classes'] ?? 
-                                                 item['total'] ?? 0);
+                                                 item['TotalClasses'] ??
+                                                 item['total'] ?? 
+                                                 item['Total'] ??
+                                                 item['totalLectures'] ??
+                                                 item['TotalLectures'] ??
+                                                 0);
             final attendedClasses = _parseIntSafely(item['attendedClasses'] ?? 
                                                     item['attended_classes'] ?? 
-                                                    item['present'] ?? 0);
+                                                    item['AttendedClasses'] ??
+                                                    item['present'] ?? 
+                                                    item['Present'] ??
+                                                    item['attendedLectures'] ??
+                                                    item['AttendedLectures'] ??
+                                                    0);
             
             if (totalClasses > 0 || attendedClasses > 0) {
               subjects.add(SubjectAttendance(
@@ -133,12 +155,16 @@ class AttendanceNotifier extends StateNotifier<AsyncValue<OverallAttendance>> {
       } else if (attendanceData is Map<String, dynamic>) {
         // Handle if it's a single subject or nested structure
         final subjectsData = attendanceData['subjects'] ?? 
+                           attendanceData['Subjects'] ??
                            attendanceData['data'] ?? 
+                           attendanceData['Data'] ??
+                           attendanceData['subjectAttendance'] ??
+                           attendanceData['SubjectAttendance'] ??
                            [attendanceData];
         return _parseAttendanceData(subjectsData);
       }
-    } catch (e) {
-      // Failed to parse, return empty list
+    } catch (e, stack) {
+      print('❌ Failed to parse attendance data: $e');
     }
     
     return subjects;
@@ -162,14 +188,10 @@ class AttendanceNotifier extends StateNotifier<AsyncValue<OverallAttendance>> {
         
         // Parse user profile
         if (userProfile != null) {
+          print('═══════════════════════════════════════════');
+          print('🔐 LOGIN - Creating ErpUser from API response');
           _currentUser = ErpUser.fromJson(userProfile);
-          
-          print('✅ User profile parsed:');
-          print('   Name: ${_currentUser!.fullName}');
-          print('   Father: ${_currentUser!.fatherName}');
-          print('   Mother: ${_currentUser!.motherName}');
-          print('   Gender: ${_currentUser!.gender}');
-          print('   Course: ${_currentUser!.courseName}');
+          print('═══════════════════════════════════════════');
           
           // Save credentials
           final storageService = await _ref.read(erpStorageServiceProvider.future);

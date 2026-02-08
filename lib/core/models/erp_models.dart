@@ -58,15 +58,112 @@ class ErpUser {
 
   String get fullName => '$firstName ${middleName.isEmpty ? '' : '$middleName '}$lastName'.trim();
 
+  void _logParsedData() {
+    print('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    print('📦 FINAL PARSED ErpUser Object:');
+    print('   Name: $fullName');
+    print('   Batch/Section: ${sectionName ?? "NULL"}');
+    print('   Semester: ${semester ?? "NULL"}');
+    print('   BatchName: ${batchName ?? "NULL"}');
+    print('   Subjects: ${subjects?.length ?? "NULL"} items');
+    if (subjects != null && subjects!.isNotEmpty) {
+      print('   First subject: ${subjects![0].name}');
+    }
+    print('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+  }
+
+  ErpUser copyWith({
+    int? userId,
+    String? loginName,
+    String? firstName,
+    String? middleName,
+    String? lastName,
+    String? email,
+    String? admissionNumber,
+    String? rollNumber,
+    int? courseId,
+    int? batchId,
+    String? batchName,
+    String? sectionName,
+    int? semester,
+    String? fatherName,
+    String? motherName,
+    String? gender,
+    String? dob,
+    String? address,
+    String? smsMobileNumber,
+    String? parentMobileNumber,
+    String? religion,
+    String? aadhaarNumber,
+    String? courseName,
+    List<ErpSubject>? subjects,
+  }) {
+    return ErpUser(
+      userId: userId ?? this.userId,
+      loginName: loginName ?? this.loginName,
+      firstName: firstName ?? this.firstName,
+      middleName: middleName ?? this.middleName,
+      lastName: lastName ?? this.lastName,
+      email: email ?? this.email,
+      admissionNumber: admissionNumber ?? this.admissionNumber,
+      rollNumber: rollNumber ?? this.rollNumber,
+      courseId: courseId ?? this.courseId,
+      batchId: batchId ?? this.batchId,
+      batchName: batchName ?? this.batchName,
+      sectionName: sectionName ?? this.sectionName,
+      semester: semester ?? this.semester,
+      fatherName: fatherName ?? this.fatherName,
+      motherName: motherName ?? this.motherName,
+      gender: gender ?? this.gender,
+      dob: dob ?? this.dob,
+      address: address ?? this.address,
+      smsMobileNumber: smsMobileNumber ?? this.smsMobileNumber,
+      parentMobileNumber: parentMobileNumber ?? this.parentMobileNumber,
+      religion: religion ?? this.religion,
+      aadhaarNumber: aadhaarNumber ?? this.aadhaarNumber,
+      courseName: courseName ?? this.courseName,
+      subjects: subjects ?? this.subjects,
+    );
+  }
+
   factory ErpUser.fromJson(Map<String, dynamic> json) {
+    print('📥 Deserializing ErpUser from JSON');
+    print('   Keys in JSON: ${json.keys.take(15).toList()}');
+    
     // Try to parse userDetails JSON string if it exists
     Map<String, dynamic>? userDetailsData;
     if (json['userDetails'] != null && json['userDetails'] is String) {
       try {
         userDetailsData = jsonDecode(json['userDetails'] as String);
+        print('📋 Parsed userDetails JSON string');
       } catch (e) {
         print('Failed to parse userDetails: $e');
       }
+    }
+    
+    // Get full batch string (e.g., "2ND Year_III Sem_ CS & IT-2 [2024-28]_ODD")
+    String? fullBatch;
+    if (userDetailsData?['selectedBatch'] != null) {
+      fullBatch = userDetailsData!['selectedBatch'].toString();
+      print('   📊 API DATA - selectedBatch: "$fullBatch"');
+    } else {
+      print('   ⚠️ No selectedBatch in userDetails');
+    }
+    
+    // Extract semester from selectedSemester (e.g., "Sem-3")
+    int? extractedSemester;
+    if (userDetailsData?['selectedSemester'] != null) {
+      final semStr = userDetailsData!['selectedSemester'].toString();
+      print('   📊 API DATA - selectedSemester: "$semStr"');
+      final match = RegExp(r'(\d+)').firstMatch(semStr);
+      if (match != null) {
+        extractedSemester = int.tryParse(match.group(0)!);
+        print('   ✅ EXTRACTED semester: $extractedSemester');
+      } else {
+        print('   ❌ Could not extract semester number');
+      }
+    } else {
+      print('   ⚠️ No selectedSemester in userDetails');
     }
     
     return ErpUser(
@@ -80,9 +177,9 @@ class ErpUser {
       rollNumber: json['rollNumber'] ?? '',
       courseId: json['courseId'] ?? 0,
       batchId: json['batchId'] ?? 0,
-      batchName: json['batchName'],
-      sectionName: json['sectionName'],
-      semester: json['semester'] != null ? int.tryParse(json['semester'].toString()) : null,
+      batchName: json['batchName'] ?? fullBatch,
+      sectionName: json['sectionName'] ?? fullBatch,
+      semester: json['semester'] != null ? int.tryParse(json['semester'].toString()) : extractedSemester,
       fatherName: json['fatherName'] ?? userDetailsData?['fatherName'],
       motherName: json['motherName'] ?? userDetailsData?['motherName'],
       gender: json['gender'] ?? userDetailsData?['gender'],
@@ -93,16 +190,45 @@ class ErpUser {
       religion: json['religion'] ?? userDetailsData?['religion'] ?? userDetailsData?['Religion'],
       aadhaarNumber: json['aadhaarNumber'] ?? userDetailsData?['aadhaarNumber'],
       courseName: json['courseName'] ?? userDetailsData?['selectedCourse'],
-      subjects: json['stuSubjectList'] != null
-          ? (json['stuSubjectList'] as List)
-              .map((s) => ErpSubject.fromJson(s))
-              .toList()
-          : null,
-    );
+      subjects: _parseSubjects(json),
+    ).._logParsedData();
+  }
+  
+  static List<ErpSubject>? _parseSubjects(Map<String, dynamic> json) {
+    // Try multiple possible field names
+    final possibleFields = ['stuSubjectList', 'normalSubjectsList', 'subjectList', 'subjects'];
+    
+    print('🔍 Checking for subjects in API response...');
+    print('   Available top-level keys sample: ${json.keys.take(10).toList()}');
+    
+    for (final field in possibleFields) {
+      if (json[field] != null) {
+        print('   Found field: $field (${json[field].runtimeType})');
+        if (json[field] is List) {
+          final list = json[field] as List;
+          print('✅ Parsing $field with ${list.length} items');
+          final subjects = list
+              .map((s) {
+                final subjectName = s['name'] ?? s['subjectName'] ?? 'Unknown';
+                final subjectCode = s['code'] ?? s['subjectCode'] ?? '?';
+                print('   📚 Subject: $subjectName ($subjectCode)');
+                return ErpSubject.fromJson(s);
+              })
+              .toList();
+          print('✅ Successfully parsed ${subjects.length} subjects');
+          return subjects;
+        } else {
+          print('   ⚠️ Field $field exists but is not a List: ${json[field].runtimeType}');
+        }
+      }
+    }
+    
+    print('⚠️ No subjects found in any expected field');
+    return null;
   }
 
   Map<String, dynamic> toJson() {
-    return {
+    final json = {
       'userId': userId,
       'loginName': loginName,
       'firstName': firstName,
@@ -126,8 +252,12 @@ class ErpUser {
       'religion': religion,
       'aadhaarNumber': aadhaarNumber,
       'courseName': courseName,
-      'subjects': subjects?.map((s) => s.toJson()).toList(),
+      'stuSubjectList': subjects?.map((s) => s.toJson()).toList(),
     };
+    print('💾 Serializing user to JSON:');
+    print('   Name: $firstName $lastName');
+    print('   Subjects count: ${subjects?.length ?? 0}');
+    return json;
   }
 }
 

@@ -12,7 +12,6 @@ class AttendanceScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final attendanceAsync = ref.watch(attendanceProvider);
     final attendanceNotifier = ref.read(attendanceProvider.notifier);
-    final currentUser = attendanceNotifier.currentUser;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF3F4F6),
@@ -21,7 +20,7 @@ class AttendanceScreen extends ConsumerWidget {
         backgroundColor: Colors.white,
         elevation: 0,
         actions: [
-          if (currentUser != null)
+          if (attendanceNotifier.currentUser != null)
             IconButton(
               icon: const Icon(Icons.logout),
               tooltip: 'Logout',
@@ -83,6 +82,19 @@ class AttendanceScreen extends ConsumerWidget {
           ),
         ),
         data: (overall) {
+          // Get fresh current user value inside data callback
+          final currentUser = attendanceNotifier.currentUser;
+          
+          print('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+          print('🖥️  UI DISPLAY DATA:');
+          print('   User: ${currentUser?.fullName ?? "NULL"}');
+          print('   Batch/Section showing: "${currentUser?.sectionName ?? "NULL"}"');
+          print('   Semester showing: ${currentUser?.semester ?? "NULL"}');
+          print('   BatchName: ${currentUser?.batchName ?? "NULL"}');
+          print('   Subjects available: ${currentUser?.subjects?.length ?? "NULL"}');
+          print('   Attendance subjects: ${overall.subjects.length}');
+          print('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+          
           // Check if user is not logged in
           if (currentUser == null) {
             return _buildLoginPrompt(context, ref);
@@ -90,9 +102,11 @@ class AttendanceScreen extends ConsumerWidget {
           
           // Check if subjects list is empty (no attendance data)
           if (overall.subjects.isEmpty) {
+            print('   ℹ️ No attendance data - showing empty state');
             return _buildNoAttendanceState(context, ref, currentUser);
           }
           
+          print('   ✅ Showing attendance data with subjects');
           // Show attendance data
           return RefreshIndicator(
             onRefresh: () => attendanceNotifier.refreshAttendance(),
@@ -866,10 +880,17 @@ class AttendanceScreen extends ConsumerWidget {
   }
 
   Widget _buildSubjectsSection(BuildContext context, dynamic user) {
+    print('🔍 _buildSubjectsSection called');
+    print('   user is null: ${user == null}');
+    print('   user.subjects is null: ${user?.subjects == null}');
+    print('   user.subjects length: ${user?.subjects?.length}');
+    
     if (user?.subjects == null || user.subjects.isEmpty) {
+      print('   ⚠️ Returning empty widget - no subjects');
       return const SizedBox.shrink();
     }
 
+    print('   ✅ Building subjects section with ${user.subjects.length} subjects');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -936,7 +957,7 @@ class AttendanceScreen extends ConsumerWidget {
                       const SizedBox(height: 4),
                       Wrap(
                         spacing: 4,
-                        children: subject.subSubject!.map((sub) {
+                        children: subject.subSubject!.map<Widget>((sub) {
                           final sectionLabel = sub.subjectBreakName
                               .split('_')
                               .lastWhere(

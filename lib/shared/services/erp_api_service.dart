@@ -152,12 +152,17 @@ class ErpApiService {
       );
 
       if (response.statusCode == 200) {
-        print('👤 User profile data received (with subjects)');
-        print('   Father: ${response.data['fatherName']}');
-        print('   Mother: ${response.data['motherName']}');
-        print('   Gender: ${response.data['gender']}');
-        print('   Course: ${response.data['courseName']}');
-        print('   Subjects: ${response.data['stuSubjectList']?.length ?? 0}');
+        print('═══════════════════════════════════════');
+        print('📡 API RESPONSE - /api/User');
+        print('   Name: ${response.data['firstName']} ${response.data['lastName']}');
+        print('   API sectionName field: \"${response.data['sectionName'] ?? "NULL"}\"');
+        print('   API semester field: \"${response.data['semester'] ?? "NULL"}\"');
+        print('   API batchName field: \"${response.data['batchName'] ?? "NULL"}\"');
+        print('   API courseName field: \"${response.data['courseName'] ?? "NULL"}\"');
+        print('   stuSubjectList: ${response.data['stuSubjectList']?.runtimeType} with ${response.data['stuSubjectList']?.length ?? 0} items');
+        print('   normalSubjectsList: ${response.data['normalSubjectsList']?.runtimeType} with ${response.data['normalSubjectsList']?.length ?? 0} items');
+        print('═══════════════════════════════════════');
+        
         return response.data;
       }
 
@@ -188,6 +193,7 @@ class ErpApiService {
 
       return [];
     } catch (e) {
+      print('❌ Error fetching batches: $e');
       throw Exception('Failed to fetch batches: $e');
     }
   }
@@ -195,7 +201,6 @@ class ErpApiService {
   /// Get attendance for a specific batch
   Future<Map<String, dynamic>> getAttendanceByBatch(int batchId, int userId) async {
     try {
-      // Try different possible endpoints for attendance data
       final response = await _dio.get(
         '/api/StudentAttendance',
         queryParameters: {
