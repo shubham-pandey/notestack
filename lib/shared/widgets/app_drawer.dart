@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:notestack/core/providers/auth_provider.dart';
+import 'package:notestack/core/providers/attendance_provider.dart';
 import 'package:notestack/features/home/screens/profile_screen.dart';
 import 'package:notestack/features/home/screens/about_screen.dart';
 
@@ -9,7 +9,8 @@ class AppDrawer extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final user = ref.watch(currentUserProvider);
+    final attendanceNotifier = ref.watch(attendanceProvider.notifier);
+    final user = attendanceNotifier.currentUser;
 
     return Drawer(
       child: Column(
@@ -26,8 +27,7 @@ class AppDrawer extends ConsumerWidget {
             currentAccountPicture: CircleAvatar(
               backgroundColor: Colors.white,
               child: Text(
-                user?.userMetadata?['name']?.toString().substring(0, 1).toUpperCase() ?? 
-                user?.email?.substring(0, 1).toUpperCase() ?? 'U',
+                user?.firstName.substring(0, 1).toUpperCase() ?? 'U',
                 style: const TextStyle(
                   fontSize: 32,
                   fontWeight: FontWeight.bold,
@@ -36,14 +36,14 @@ class AppDrawer extends ConsumerWidget {
               ),
             ),
             accountName: Text(
-              user?.userMetadata?['name']?.toString() ?? 'User',
+              user?.fullName ?? 'User',
               style: const TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 16,
               ),
             ),
             accountEmail: Text(
-              user?.email ?? '',
+              user?.admissionNumber ?? '',
               style: const TextStyle(fontSize: 14),
             ),
           ),
@@ -117,8 +117,8 @@ class AppDrawer extends ConsumerWidget {
       context: context,
       builder: (dialogContext) => Consumer(
         builder: (context, ref, child) => AlertDialog(
-          title: const Text('Sign Out'),
-          content: const Text('Are you sure you want to sign out?'),
+          title: const Text('Logout'),
+          content: const Text('Are you sure you want to logout?'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
@@ -128,8 +128,8 @@ class AppDrawer extends ConsumerWidget {
               onPressed: () async {
                 Navigator.pop(dialogContext); // Close dialog
                 
-                // Sign out
-                await ref.read(authNotifierProvider.notifier).signOut();
+                // Logout from ERP
+                await ref.read(attendanceProvider.notifier).logout();
                 
                 // Navigate back to root (removes all screens from stack)
                 if (context.mounted) {
@@ -137,7 +137,7 @@ class AppDrawer extends ConsumerWidget {
                 }
               },
               style: TextButton.styleFrom(foregroundColor: Colors.red),
-              child: const Text('Sign Out'),
+              child: const Text('Logout'),
             ),
           ],
         ),
