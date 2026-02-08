@@ -1881,7 +1881,7 @@ class _SubjectListScreenState extends State<SubjectListScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Expanded(
+                      const Expanded(
                         child: Divider(
                           color: Colors.black54,
                           thickness: 1,
@@ -1896,7 +1896,7 @@ class _SubjectListScreenState extends State<SubjectListScreen> {
                           fontWeight: isAvailable ? FontWeight.bold : FontWeight.normal,
                         ),
                       ),
-                      Expanded(
+                      const Expanded(
                         child: Divider(
                           color: Colors.black54,
                           thickness: 1,

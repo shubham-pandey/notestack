@@ -94,15 +94,15 @@ class _CircularsListScreenState extends State<CircularsListScreen> {
           context: context,
           barrierDismissible: false,
           builder: (BuildContext context) {
-            return Dialog(
+            return const Dialog(
               child: Padding(
-                padding: const EdgeInsets.all(20.0),
+                padding: EdgeInsets.all(20.0),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const CircularProgressIndicator(),
-                    const SizedBox(height: 16),
-                    const Text('Syncing AKTU circulars...'),
+                    CircularProgressIndicator(),
+                    SizedBox(height: 16),
+                    Text('Syncing AKTU circulars...'),
                   ],
                 ),
               ),

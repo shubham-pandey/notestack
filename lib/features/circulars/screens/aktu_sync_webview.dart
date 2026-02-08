@@ -147,10 +147,12 @@ class _AktuSyncWebViewState extends State<AktuSyncWebView> {
         return;
       }
 
-      if (mounted) setState(() {
+      if (mounted) {
+        setState(() {
         _isSaving = true;
         _status = "Found ${data.length} circulars! Saving...";
       });
+      }
 
       int addedCount = 0;
       print("📝 [AKTU Sync] Starting save process for ${data.length} items...");

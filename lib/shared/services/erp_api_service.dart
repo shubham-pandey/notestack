@@ -1,0 +1,316 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+class ErpApiService {
+  final Dio _dio;
+  static const String baseUrl = 'https://erp.akgec.ac.in';
+  
+  String? _bearerToken;
+  String? _xToken;
+  String? _sessionId;
+  int? _userId;
+  int? _contextId;
+
+  // Getters for token access
+  String? get bearerToken => _bearerToken;
+  String? get xToken => _xToken;
+  String? get sessionId => _sessionId;
+  int? get contextId => _contextId;
+
+  ErpApiService() : _dio = Dio(BaseOptions(
+    baseUrl: baseUrl,
+    connectTimeout: const Duration(seconds: 30),
+    receiveTimeout: const Duration(seconds: 30),
+    headers: {
+      'Accept': 'application/json, text/plain, */*',
+      'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36',
+    },
+  ));
+
+  bool get isAuthenticated => _bearerToken != null && _userId != null;
+
+  /// Login to ERP and get authentication tokens
+  Future<Map<String, dynamic>> login(String username, String password) async {
+    try {
+      print('🔐 Attempting login for user: $username');
+      
+      // Step 1: Get token from /Token endpoint
+      final tokenResponse = await _dio.post(
+        '/Token',
+        data: {
+          'grant_type': 'password',
+          'username': username,
+          'password': password,
+        },
+        options: Options(
+          contentType: Headers.formUrlEncodedContentType,
+          headers: {
+            'Accept': '*/*',
+            'X-Requested-With': 'XMLHttpRequest',
+          },
+        ),
+      );
+
+      print('📡 Token response status: ${tokenResponse.statusCode}');
+
+      if (tokenResponse.statusCode == 200) {
+        final tokenData = tokenResponse.data;
+        print('✅ Token received, parsing data...');
+        
+        _bearerToken = tokenData['access_token'];
+        
+        // Parse userId from X-UserId field
+        _userId = int.tryParse(tokenData['X-UserId']?.toString() ?? '');
+        
+        // Extract additional tokens from response
+        _xToken = tokenData['X_Token'];
+        _sessionId = tokenData['SessionId'];
+        _contextId = int.tryParse(tokenData['X-ContextId']?.toString() ?? '194');
+
+        print('👤 User ID: $_userId');
+        print('🔑 Bearer Token: ${_bearerToken?.substring(0, 50)}...');
+        print('🎫 X_Token: ${_xToken?.substring(0, 20) ?? "null"}...');
+        print('🆔 Session ID: $_sessionId');
+        print('📍 Context ID: $_contextId');
+
+        // Step 2: Get user profile to get complete session info
+        if (_userId != null) {
+          print('📥 Fetching user profile for user ID: $_userId...');
+          final userProfile = await getUserProfile(_userId!);
+          print('✅ Profile fetched successfully');
+          
+          return {
+            'success': true,
+            'userId': _userId,
+            'userProfile': userProfile,
+          };
+        }
+
+        return {
+          'success': true,
+          'userId': _userId,
+        };
+      }
+
+      print('❌ Login failed with status: ${tokenResponse.statusCode}');
+      return {
+        'success': false,
+        'error': 'Login failed with status ${tokenResponse.statusCode}',
+      };
+    } on DioException catch (e) {
+      print('❌ DioException during login:');
+      print('   Type: ${e.type}');
+      print('   Message: ${e.message}');
+      print('   Response: ${e.response?.data}');
+      print('   Status Code: ${e.response?.statusCode}');
+      
+      String errorMessage = 'Login failed. Please check your credentials.';
+      
+      if (e.response?.data != null) {
+        if (e.response!.data is Map && e.response!.data['error_description'] != null) {
+          errorMessage = e.response!.data['error_description'];
+        } else if (e.response!.data is Map && e.response!.data['error'] != null) {
+          errorMessage = e.response!.data['error'];
+        }
+      } else if (e.type == DioExceptionType.connectionTimeout || 
+                 e.type == DioExceptionType.receiveTimeout) {
+        errorMessage = 'Connection timeout. Please check your internet connection.';
+      } else if (e.type == DioExceptionType.connectionError) {
+        errorMessage = 'Cannot connect to ERP server. Please check your internet connection.';
+      }
+      
+      return {
+        'success': false,
+        'error': errorMessage,
+      };
+    } catch (e, stackTrace) {
+      print('❌ Unexpected error during login: $e');
+      print('Stack trace: $stackTrace');
+      
+      return {
+        'success': false,
+        'error': 'An unexpected error occurred: $e',
+      };
+    }
+  }
+
+  /// Get user profile information
+  Future<Map<String, dynamic>> getUserProfile(int userId) async {
+    try {
+      final response = await _dio.get(
+        '/api/User/GetByUserId/$userId',
+        queryParameters: {'y': '0'},
+        options: Options(
+          headers: _buildAuthHeaders(),
+        ),
+      );
+
+      if (response.statusCode == 200) {
+        print('👤 User profile data received');
+        print('   Father: ${response.data['fatherName']}');
+        print('   Mother: ${response.data['motherName']}');
+        print('   Gender: ${response.data['gender']}');
+        print('   Course: ${response.data['courseName']}');
+        return response.data;
+      }
+
+      throw Exception('Failed to fetch user profile');
+    } catch (e) {
+      print('❌ Error fetching user profile: $e');
+      throw Exception('Failed to fetch user profile: $e');
+    }
+  }
+
+  /// Get student batches/semesters
+  Future<List<dynamic>> getBatches(int userId) async {
+    try {
+      final response = await _dio.get(
+        '/api/SubjectAttendance',
+        queryParameters: {
+          'userFromClient': '0',
+          'userId': userId.toString(),
+        },
+        options: Options(
+          headers: _buildAuthHeaders(),
+        ),
+      );
+
+      if (response.statusCode == 200) {
+        return response.data as List<dynamic>;
+      }
+
+      return [];
+    } catch (e) {
+      throw Exception('Failed to fetch batches: $e');
+    }
+  }
+
+  /// Get attendance for a specific batch
+  Future<Map<String, dynamic>> getAttendanceByBatch(int batchId, int userId) async {
+    try {
+      // Try different possible endpoints for attendance data
+      final response = await _dio.get(
+        '/api/StudentAttendance',
+        queryParameters: {
+          'batchId': batchId.toString(),
+          'userId': userId.toString(),
+        },
+        options: Options(
+          headers: _buildAuthHeaders(),
+        ),
+      );
+
+      if (response.statusCode == 200) {
+        return {
+          'success': true,
+          'data': response.data,
+        };
+      }
+
+      return {
+        'success': false,
+        'error': 'No attendance data available',
+      };
+    } catch (e) {
+      // Attendance might not be available yet
+      return {
+        'success': false,
+        'error': 'Attendance data not available yet',
+        'data': null,
+      };
+    }
+  }
+
+  /// Get overall attendance summary
+  Future<Map<String, dynamic>> getOverallAttendance(int userId) async {
+    try {
+      // First get batches
+      final batches = await getBatches(userId);
+      
+      if (batches.isEmpty) {
+        return {
+          'success': false,
+          'error': 'No batches found',
+        };
+      }
+
+      // Get current semester (highest semester number)
+      batches.sort((a, b) => (b['semester'] ?? 0).compareTo(a['semester'] ?? 0));
+      final currentBatch = batches.first;
+      final batchId = currentBatch['batchId'];
+
+      // Get attendance for current batch
+      final attendanceResult = await getAttendanceByBatch(batchId, userId);
+      
+      return {
+        'success': true,
+        'batchInfo': currentBatch,
+        'attendance': attendanceResult['data'],
+        'hasAttendanceData': attendanceResult['success'],
+      };
+    } catch (e) {
+      return {
+        'success': false,
+        'error': 'Failed to fetch attendance: $e',
+      };
+    }
+  }
+
+  /// Set authentication tokens manually (for session restoration)
+  void setAuthTokens({
+    required String bearerToken,
+    required int userId,
+    String? xToken,
+    String? sessionId,
+    int? contextId,
+  }) {
+    _bearerToken = bearerToken;
+    _userId = userId;
+    _xToken = xToken;
+    _sessionId = sessionId;
+    _contextId = contextId ?? 194;
+  }
+
+  /// Clear authentication
+  void logout() {
+    _bearerToken = null;
+    _xToken = null;
+    _sessionId = null;
+    _userId = null;
+    _contextId = null;
+  }
+
+  /// Build authentication headers
+  Map<String, dynamic> _buildAuthHeaders() {
+    final headers = <String, dynamic>{};
+    
+    if (_bearerToken != null) {
+      headers['Authorization'] = 'Bearer $_bearerToken';
+    }
+    if (_xToken != null) {
+      headers['X_Token'] = _xToken;
+    }
+    if (_sessionId != null) {
+      headers['SessionId'] = _sessionId;
+    }
+    if (_userId != null) {
+      headers['X-UserId'] = _userId.toString();
+    }
+    if (_contextId != null) {
+      headers['X-ContextId'] = _contextId.toString();
+    }
+    
+    headers['X-WB'] = '1';
+    headers['X-RX'] = '1';
+    
+    return headers;
+  }
+
+  /// Get current user ID
+  int? get userId => _userId;
+}
+
+// Provider for ERP API service
+final erpApiServiceProvider = Provider<ErpApiService>((ref) {
+  return ErpApiService();
+});

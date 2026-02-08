@@ -117,7 +117,7 @@ class AktuScraperService {
             if (viewButton != null) {
               pdfUrl = viewButton.attributes['href'] ?? '';
               if (pdfUrl.isNotEmpty && !pdfUrl.startsWith('http')) {
-                pdfUrl = 'https://erp.aktu.ac.in${pdfUrl}';
+                pdfUrl = 'https://erp.aktu.ac.in$pdfUrl';
               }
             }
 

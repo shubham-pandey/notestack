@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:notestack/core/providers/attendance_provider.dart';
 import 'package:notestack/core/models/attendance.dart';
 import 'package:notestack/features/attendance/screens/subject_attendance_detail_screen.dart';
+import 'package:notestack/features/attendance/screens/erp_login_screen.dart';
 
 class AttendanceScreen extends ConsumerWidget {
   const AttendanceScreen({super.key});
@@ -10,6 +11,8 @@ class AttendanceScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final attendanceAsync = ref.watch(attendanceProvider);
+    final attendanceNotifier = ref.read(attendanceProvider.notifier);
+    final currentUser = attendanceNotifier.currentUser;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF3F4F6),
@@ -18,10 +21,37 @@ class AttendanceScreen extends ConsumerWidget {
         backgroundColor: Colors.white,
         elevation: 0,
         actions: [
+          if (currentUser != null)
+            IconButton(
+              icon: const Icon(Icons.logout),
+              tooltip: 'Logout',
+              onPressed: () async {
+                final confirm = await showDialog<bool>(
+                  context: context,
+                  builder: (context) => AlertDialog(
+                    title: const Text('Logout'),
+                    content: const Text('Are you sure you want to logout?'),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(context, false),
+                        child: const Text('Cancel'),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.pop(context, true),
+                        child: const Text('Logout'),
+                      ),
+                    ],
+                  ),
+                );
+                if (confirm == true) {
+                  await attendanceNotifier.logout();
+                }
+              },
+            ),
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: () {
-              ref.read(attendanceProvider.notifier).refreshAttendance();
+              attendanceNotifier.refreshAttendance();
             },
           ),
         ],
@@ -34,33 +64,446 @@ class AttendanceScreen extends ConsumerWidget {
             children: [
               const Icon(Icons.error_outline, size: 64, color: Colors.red),
               const SizedBox(height: 16),
-              Text('Error loading attendance: $error'),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 32),
+                child: Text(
+                  error.toString(),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 14),
+                ),
+              ),
               const SizedBox(height: 16),
               ElevatedButton(
                 onPressed: () {
-                  ref.read(attendanceProvider.notifier).refreshAttendance();
+                  attendanceNotifier.refreshAttendance();
                 },
                 child: const Text('Retry'),
               ),
             ],
           ),
         ),
-        data: (overall) => RefreshIndicator(
-          onRefresh: () => ref.read(attendanceProvider.notifier).refreshAttendance(),
-          child: ListView(
-            padding: const EdgeInsets.all(16),
+        data: (overall) {
+          // Check if user is not logged in
+          if (currentUser == null) {
+            return _buildLoginPrompt(context, ref);
+          }
+          
+          // Check if subjects list is empty (no attendance data)
+          if (overall.subjects.isEmpty) {
+            return _buildNoAttendanceState(context, ref, currentUser);
+          }
+          
+          // Show attendance data
+          return RefreshIndicator(
+            onRefresh: () => attendanceNotifier.refreshAttendance(),
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                _buildUserInfoCard(context, currentUser),
+                const SizedBox(height: 16),
+                _buildOverallAttendanceCard(context, overall),
+                const SizedBox(height: 24),
+                _buildSectionHeader('Subject-wise Attendance'),
+                const SizedBox(height: 12),
+                ...overall.subjects.map((subject) => _buildSubjectCard(
+                  context,
+                  subject,
+                )),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildLoginPrompt(BuildContext context, WidgetRef ref) {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 120,
+              height: 120,
+              decoration: BoxDecoration(
+                color: Colors.blue.shade50,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.person_outline,
+                size: 60,
+                color: Colors.blue.shade700,
+              ),
+            ),
+            const SizedBox(height: 24),
+            const Text(
+              'Not Logged In',
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF1F2937),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Login with your AKGEC ERP credentials to view your attendance.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 14,
+                color: Colors.grey.shade600,
+                height: 1.5,
+              ),
+            ),
+            const SizedBox(height: 32),
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: ElevatedButton.icon(
+                onPressed: () async {
+                  final result = await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const ErpLoginScreen(),
+                    ),
+                  );
+                  if (result == true) {
+                    // Login successful, data will refresh automatically
+                  }
+                },
+                icon: const Icon(Icons.login),
+                label: const Text('Login to ERP'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.blue.shade700,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  elevation: 2,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNoAttendanceState(BuildContext context, WidgetRef ref, dynamic currentUser) {
+    return RefreshIndicator(
+      onRefresh: () => ref.read(attendanceProvider.notifier).refreshAttendance(),
+      child: ListView(
+        padding: const EdgeInsets.all(32),
+        children: [
+          _buildUserInfoCard(context, currentUser),
+          const SizedBox(height: 32),
+          Column(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _buildOverallAttendanceCard(context, overall),
+              Container(
+                width: 120,
+                height: 120,
+                decoration: BoxDecoration(
+                  color: Colors.orange.shade50,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.event_busy,
+                  size: 60,
+                  color: Colors.orange.shade700,
+                ),
+              ),
               const SizedBox(height: 24),
-              _buildSectionHeader('Subject-wise Attendance'),
+              const Text(
+                'No Attendance Data',
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1F2937),
+                ),
+              ),
               const SizedBox(height: 12),
-              ...overall.subjects.map((subject) => _buildSubjectCard(
-                context,
-                subject,
-              )),
+              Text(
+                'Attendance has not been uploaded by teachers yet. Please check back later or contact your faculty.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 14,
+                  color: Colors.grey.shade600,
+                  height: 1.5,
+                ),
+              ),
+              const SizedBox(height: 32),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.blue.shade50,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.blue.shade200),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.info_outline, color: Colors.blue.shade700, size: 24),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Attendance data will appear here once your instructors upload it to the ERP system.',
+                        style: TextStyle(
+                          color: Colors.blue.shade900,
+                          fontSize: 13,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildUserInfoCard(BuildContext context, dynamic user) {
+    return InkWell(
+      onTap: () => _showUserProfileDialog(context, user),
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
+        child: Row(
+          children: [
+            Container(
+              width: 50,
+              height: 50,
+              decoration: BoxDecoration(
+                color: Colors.blue.shade100,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.person,
+                color: Colors.blue.shade700,
+                size: 28,
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    user.fullName ?? 'Student',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF1F2937),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${user.admissionNumber ?? ''} • ${user.sectionName ?? 'N/A'}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.grey.shade600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.arrow_forward_ios,
+              size: 16,
+              color: Colors.grey.shade400,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showUserProfileDialog(BuildContext context, dynamic user) {
+    showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Header
+                Row(
+                  children: [
+                    Container(
+                      width: 60,
+                      height: 60,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [Colors.blue.shade400, Colors.blue.shade700],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.person,
+                        color: Colors.white,
+                        size: 32,
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            user.fullName ?? 'Student',
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF1F2937),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            user.courseName ?? 'Student',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Colors.grey.shade600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                const Divider(height: 1),
+                const SizedBox(height: 16),
+                
+                // Profile Details
+                _buildProfileSection('Academic Information', [
+                  _buildProfileRow('Admission Number', user.admissionNumber ?? '-'),
+                  _buildProfileRow('Roll Number', user.rollNumber ?? '-'),
+                  _buildProfileRow('Section', user.sectionName ?? '-'),
+                  _buildProfileRow('Semester', user.semester?.toString() ?? '-'),
+                ]),
+                
+                const SizedBox(height: 16),
+                
+                _buildProfileSection('Personal Information', [
+                  _buildProfileRow('Gender', user.gender ?? '-'),
+                  _buildProfileRow('Date of Birth', user.dob ?? '-'),
+                  _buildProfileRow('Religion', user.religion ?? '-'),
+                  _buildProfileRow('Aadhaar Number', user.aadhaarNumber != null 
+                      ? '${user.aadhaarNumber!.substring(0, 4)} XXXX ${user.aadhaarNumber!.substring(8)}'
+                      : '-'),
+                ]),
+                
+                const SizedBox(height: 16),
+                
+                _buildProfileSection('Family Information', [
+                  _buildProfileRow('Father\'s Name', user.fatherName ?? '-'),
+                  _buildProfileRow('Mother\'s Name', user.motherName ?? '-'),
+                  _buildProfileRow('Parent Mobile', user.parentMobileNumber ?? '-'),
+                ]),
+                
+                const SizedBox(height: 16),
+                
+                _buildProfileSection('Contact Information', [
+                  _buildProfileRow('Email', user.email ?? '-'),
+                  _buildProfileRow('Mobile', user.smsMobileNumber ?? '-'),
+                  _buildProfileRow('Address', user.address ?? '-', maxLines: 3),
+                ]),
+                
+                const SizedBox(height: 24),
+                
+                // Close Button
+                SizedBox(
+                  width: double.infinity,
+                  height: 44,
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.pop(context),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.blue.shade700,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    child: const Text('Close'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProfileSection(String title, List<Widget> children) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF1F2937),
+          ),
+        ),
+        const SizedBox(height: 12),
+        ...children,
+      ],
+    );
+  }
+
+  Widget _buildProfileRow(String label, String value, {int maxLines = 1}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 130,
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                color: Colors.grey.shade600,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: Color(0xFF1F2937),
+              ),
+              maxLines: maxLines,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -166,7 +609,7 @@ class AttendanceScreen extends ConsumerWidget {
             child: percentage < 75
                 ? Row(
                     children: [
-                      Icon(
+                      const Icon(
                         Icons.warning_amber_rounded,
                         color: Colors.white,
                         size: 24,

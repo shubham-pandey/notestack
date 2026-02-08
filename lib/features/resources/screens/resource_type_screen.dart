@@ -102,7 +102,7 @@ class ResourceTypeScreen extends StatelessWidget {
   }
 
   Future<void> _openSyllabus(BuildContext context) async {
-    final url = ResourceData.firstYearSyllabusUrl;
+    const url = ResourceData.firstYearSyllabusUrl;
     Uri uri;
     
     try {
@@ -166,7 +166,7 @@ class ResourceTypeScreen extends StatelessWidget {
             const SizedBox(height: 12),
             Text(
               title,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.bold,
                 color: Colors.black87,

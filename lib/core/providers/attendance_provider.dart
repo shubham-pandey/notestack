@@ -1,75 +1,220 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:notestack/core/models/attendance.dart';
+import 'package:notestack/core/models/erp_models.dart';
+import 'package:notestack/shared/services/erp_api_service.dart';
+import 'package:notestack/shared/services/erp_storage_service.dart';
 
-// Mock data for now - later this can be connected to Supabase
+// Attendance provider that fetches from ERP
 final attendanceProvider = StateNotifierProvider<AttendanceNotifier, AsyncValue<OverallAttendance>>((ref) {
-  return AttendanceNotifier();
+  final apiService = ref.watch(erpApiServiceProvider);
+  return AttendanceNotifier(apiService, ref);
 });
 
 class AttendanceNotifier extends StateNotifier<AsyncValue<OverallAttendance>> {
-  AttendanceNotifier() : super(const AsyncValue.loading()) {
-    loadAttendance();
+  final ErpApiService _apiService;
+  final Ref _ref;
+  ErpUser? _currentUser;
+  bool _hasAttendanceData = false;
+
+  AttendanceNotifier(this._apiService, this._ref) 
+      : super(const AsyncValue.loading()) {
+    _initializeAndLoad();
   }
 
-  Future<void> loadAttendance() async {
-    state = const AsyncValue.loading();
-    
+  bool get hasAttendanceData => _hasAttendanceData;
+  ErpUser? get currentUser => _currentUser;
+
+  Future<void> _initializeAndLoad() async {
     try {
-      // Simulate API call delay
-      await Future.delayed(const Duration(milliseconds: 500));
+      final storageService = await _ref.read(erpStorageServiceProvider.future);
       
-      // Mock data showing all color ranges - replace with actual Supabase call
-      // Green (≥90%), Blue (75-89%), Yellow (60-74%), Red (<60%)
-      final subjects = [
-        SubjectAttendance(
-          subjectCode: 'CS101',
-          subjectName: 'Data Structures',
-          totalClasses: 50,
-          attendedClasses: 48, // 96.0% - GREEN
-        ),
-        SubjectAttendance(
-          subjectCode: 'CS102',
-          subjectName: 'Operating Systems',
-          totalClasses: 45,
-          attendedClasses: 38, // 84.4% - BLUE
-        ),
-        SubjectAttendance(
-          subjectCode: 'CS103',
-          subjectName: 'Database Management',
-          totalClasses: 40,
-          attendedClasses: 27, // 67.5% - YELLOW
-        ),
-        SubjectAttendance(
-          subjectCode: 'CS104',
-          subjectName: 'Computer Networks',
-          totalClasses: 42,
-          attendedClasses: 23, // 54.8% - RED
-        ),
-        SubjectAttendance(
-          subjectCode: 'CS105',
-          subjectName: 'Software Engineering',
-          totalClasses: 35,
-          attendedClasses: 27, // 77.1% - BLUE
-        ),
-      ];
-      
-      final overall = OverallAttendance.fromSubjects(subjects);
-      state = AsyncValue.data(overall);
+      // Check if user is already logged in
+      final credentials = await storageService.getCredentials();
+      final userProfile = await storageService.getUserProfile();
+
+      if (credentials != null && userProfile != null && credentials.bearerToken != null) {
+        // Restore session
+        _apiService.setAuthTokens(
+          bearerToken: credentials.bearerToken!,
+          userId: credentials.userId!,
+          xToken: credentials.xToken,
+          sessionId: credentials.sessionId,
+          contextId: credentials.contextId,
+        );
+        _currentUser = userProfile;
+        await loadAttendance();
+      } else {
+        // No saved session, show empty state
+        state = AsyncValue.data(OverallAttendance.fromSubjects([]));
+      }
     } catch (e, stack) {
-      state = AsyncValue.error(e, stack);
+      state = AsyncValue.error('Failed to initialize: $e', stack);
     }
   }
 
-  Future<void> refreshAttendance() async {
-    await loadAttendance();
+  Future<void> loadAttendance() async {
+    if (!_apiService.isAuthenticated) {
+      state = AsyncValue.data(OverallAttendance.fromSubjects([]));
+      return;
+    }
+
+    state = const AsyncValue.loading();
+    
+    try {
+      final userId = _apiService.userId!;
+      
+      // Fetch attendance from ERP
+      final result = await _apiService.getOverallAttendance(userId);
+      
+      if (result['success'] == true) {
+        _hasAttendanceData = result['hasAttendanceData'] ?? false;
+        
+        if (_hasAttendanceData && result['attendance'] != null) {
+          // Parse actual attendance data
+          final attendanceData = result['attendance'];
+          final subjects = _parseAttendanceData(attendanceData);
+          
+          if (subjects.isNotEmpty) {
+            final overall = OverallAttendance.fromSubjects(subjects);
+            state = AsyncValue.data(overall);
+          } else {
+            // No subjects found
+            state = AsyncValue.data(OverallAttendance.fromSubjects([]));
+          }
+        } else {
+          // Attendance data not uploaded by teachers yet
+          state = AsyncValue.data(OverallAttendance.fromSubjects([]));
+        }
+      } else {
+        // Error fetching attendance
+        state = AsyncValue.error(
+          result['error'] ?? 'Failed to fetch attendance',
+          StackTrace.current,
+        );
+      }
+    } catch (e, stack) {
+      state = AsyncValue.error('Error loading attendance: $e', stack);
+    }
   }
 
-  Future<void> markAttendance({
-    required String subjectCode,
-    required bool isPresent,
-  }) async {
-    // This would update attendance in Supabase
-    // For now, just refresh
+  List<SubjectAttendance> _parseAttendanceData(dynamic attendanceData) {
+    final subjects = <SubjectAttendance>[];
+    
+    try {
+      if (attendanceData is List) {
+        for (final item in attendanceData) {
+          if (item is Map<String, dynamic>) {
+            // Try to parse subject attendance from various possible formats
+            final subjectCode = item['subjectCode'] ?? 
+                               item['subject_code'] ?? 
+                               item['code'] ?? 
+                               'UNKNOWN';
+            final subjectName = item['subjectName'] ?? 
+                               item['subject_name'] ?? 
+                               item['name'] ?? 
+                               'Unknown Subject';
+            final totalClasses = _parseIntSafely(item['totalClasses'] ?? 
+                                                 item['total_classes'] ?? 
+                                                 item['total'] ?? 0);
+            final attendedClasses = _parseIntSafely(item['attendedClasses'] ?? 
+                                                    item['attended_classes'] ?? 
+                                                    item['present'] ?? 0);
+            
+            if (totalClasses > 0 || attendedClasses > 0) {
+              subjects.add(SubjectAttendance(
+                subjectCode: subjectCode,
+                subjectName: subjectName,
+                totalClasses: totalClasses,
+                attendedClasses: attendedClasses,
+              ));
+            }
+          }
+        }
+      } else if (attendanceData is Map<String, dynamic>) {
+        // Handle if it's a single subject or nested structure
+        final subjectsData = attendanceData['subjects'] ?? 
+                           attendanceData['data'] ?? 
+                           [attendanceData];
+        return _parseAttendanceData(subjectsData);
+      }
+    } catch (e) {
+      // Failed to parse, return empty list
+    }
+    
+    return subjects;
+  }
+
+  int _parseIntSafely(dynamic value) {
+    if (value is int) return value;
+    if (value is double) return value.toInt();
+    if (value is String) return int.tryParse(value) ?? 0;
+    return 0;
+  }
+
+  Future<Map<String, dynamic>> login(String username, String password, {bool rememberMe = false}) async {
+    try {
+      // Attempt login
+      final result = await _apiService.login(username, password);
+      
+      if (result['success'] == true) {
+        final userId = result['userId'];
+        final userProfile = result['userProfile'];
+        
+        // Parse user profile
+        if (userProfile != null) {
+          _currentUser = ErpUser.fromJson(userProfile);
+          
+          print('✅ User profile parsed:');
+          print('   Name: ${_currentUser!.fullName}');
+          print('   Father: ${_currentUser!.fatherName}');
+          print('   Mother: ${_currentUser!.motherName}');
+          print('   Gender: ${_currentUser!.gender}');
+          print('   Course: ${_currentUser!.courseName}');
+          
+          // Save credentials
+          final storageService = await _ref.read(erpStorageServiceProvider.future);
+          final credentials = ErpCredentials(
+            username: username,
+            password: password,
+            bearerToken: _apiService.bearerToken,
+            xToken: _apiService.xToken,
+            sessionId: _apiService.sessionId,
+            userId: userId,
+            contextId: _apiService.contextId,
+            lastLogin: DateTime.now(),
+          );
+          
+          await storageService.saveCredentials(credentials, rememberMe: rememberMe);
+          await storageService.saveUserProfile(_currentUser!);
+        }
+        
+        // Load attendance
+        await loadAttendance();
+        
+        return {'success': true, 'user': _currentUser};
+      }
+      
+      return result;
+    } catch (e) {
+      return {
+        'success': false,
+        'error': 'Login failed: $e',
+      };
+    }
+  }
+
+  Future<void> logout() async {
+    _apiService.logout();
+    _currentUser = null;
+    _hasAttendanceData = false;
+    
+    final storageService = await _ref.read(erpStorageServiceProvider.future);
+    await storageService.clearAll();
+    
+    state = AsyncValue.data(OverallAttendance.fromSubjects([]));
+  }
+
+  Future<void> refreshAttendance() async {
     await loadAttendance();
   }
 }

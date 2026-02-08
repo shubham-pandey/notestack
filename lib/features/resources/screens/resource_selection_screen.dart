@@ -53,7 +53,7 @@ class _ResourceSelectionScreenState extends State<ResourceSelectionScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             DropdownButtonFormField<String>(
-              value: _selectedCourse,
+              initialValue: _selectedCourse,
               decoration: InputDecoration(
                 labelText: 'Course',
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
@@ -73,7 +73,7 @@ class _ResourceSelectionScreenState extends State<ResourceSelectionScreen> {
             if (_selectedCourse != null) ...[
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
-                value: _selectedSemester,
+                initialValue: _selectedSemester,
                 decoration: InputDecoration(
                   labelText: 'Semester',
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
@@ -96,7 +96,7 @@ class _ResourceSelectionScreenState extends State<ResourceSelectionScreen> {
             if (_selectedSemester != null && !_isFirstYear) ...[
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
-                value: _selectedBranch,
+                initialValue: _selectedBranch,
                 decoration: InputDecoration(
                   labelText: 'Branch',
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
