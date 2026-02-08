@@ -27,6 +27,7 @@ class ErpUser {
   final String? religion;
   final String? aadhaarNumber;
   final String? courseName;
+  final List<ErpSubject>? subjects;
 
   ErpUser({
     required this.userId,
@@ -52,6 +53,7 @@ class ErpUser {
     this.religion,
     this.aadhaarNumber,
     this.courseName,
+    this.subjects,
   });
 
   String get fullName => '$firstName ${middleName.isEmpty ? '' : '$middleName '}$lastName'.trim();
@@ -91,6 +93,11 @@ class ErpUser {
       religion: json['religion'] ?? userDetailsData?['religion'] ?? userDetailsData?['Religion'],
       aadhaarNumber: json['aadhaarNumber'] ?? userDetailsData?['aadhaarNumber'],
       courseName: json['courseName'] ?? userDetailsData?['selectedCourse'],
+      subjects: json['stuSubjectList'] != null
+          ? (json['stuSubjectList'] as List)
+              .map((s) => ErpSubject.fromJson(s))
+              .toList()
+          : null,
     );
   }
 
@@ -119,6 +126,7 @@ class ErpUser {
       'religion': religion,
       'aadhaarNumber': aadhaarNumber,
       'courseName': courseName,
+      'subjects': subjects?.map((s) => s.toJson()).toList(),
     };
   }
 }
@@ -289,5 +297,90 @@ class ErpCredentials {
       contextId: contextId ?? this.contextId,
       lastLogin: lastLogin ?? this.lastLogin,
     );
+  }
+}
+
+/// ERP Subject Model
+class ErpSubject {
+  final int id;
+  final int subjectGroupId;
+  final String name;
+  final String code;
+  final int maxWeeklyClass;
+  final int? subjectType; // null = theory, 1 = lab
+  final List<ErpSubSubject>? subSubject;
+
+  ErpSubject({
+    required this.id,
+    required this.subjectGroupId,
+    required this.name,
+    required this.code,
+    required this.maxWeeklyClass,
+    this.subjectType,
+    this.subSubject,
+  });
+
+  bool get isLab => subjectType == 1;
+  bool get hasSubSections => subSubject != null && subSubject!.isNotEmpty;
+
+  factory ErpSubject.fromJson(Map<String, dynamic> json) {
+    return ErpSubject(
+      id: json['id'] ?? 0,
+      subjectGroupId: json['subjectGroupId'] ?? 0,
+      name: json['name'] ?? '',
+      code: json['code'] ?? '',
+      maxWeeklyClass: json['maxWeeklyClass'] ?? 0,
+      subjectType: json['subjectType'],
+      subSubject: json['subSubject'] != null
+          ? (json['subSubject'] as List)
+              .map((s) => ErpSubSubject.fromJson(s))
+              .toList()
+          : null,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'subjectGroupId': subjectGroupId,
+      'name': name,
+      'code': code,
+      'maxWeeklyClass': maxWeeklyClass,
+      'subjectType': subjectType,
+      'subSubject': subSubject?.map((s) => s.toJson()).toList(),
+    };
+  }
+}
+
+/// ERP Sub-Subject Model (for lab sections)
+class ErpSubSubject {
+  final int subSubjectId;
+  final int subjectId;
+  final String subjectBreakName;
+  final String subjectBreakCode;
+
+  ErpSubSubject({
+    required this.subSubjectId,
+    required this.subjectId,
+    required this.subjectBreakName,
+    required this.subjectBreakCode,
+  });
+
+  factory ErpSubSubject.fromJson(Map<String, dynamic> json) {
+    return ErpSubSubject(
+      subSubjectId: json['subSubjectId'] ?? 0,
+      subjectId: json['subjectId'] ?? 0,
+      subjectBreakName: json['subjectBreakName'] ?? '',
+      subjectBreakCode: json['subjectBreakCode'] ?? '',
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'subSubjectId': subSubjectId,
+      'subjectId': subjectId,
+      'subjectBreakName': subjectBreakName,
+      'subjectBreakCode': subjectBreakCode,
+    };
   }
 }

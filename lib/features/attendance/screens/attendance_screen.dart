@@ -101,6 +101,8 @@ class AttendanceScreen extends ConsumerWidget {
               children: [
                 _buildUserInfoCard(context, currentUser),
                 const SizedBox(height: 16),
+                _buildSubjectsSection(context, currentUser),
+                const SizedBox(height: 16),
                 _buildOverallAttendanceCard(context, overall),
                 const SizedBox(height: 24),
                 _buildSectionHeader('Subject-wise Attendance'),
@@ -197,6 +199,8 @@ class AttendanceScreen extends ConsumerWidget {
         padding: const EdgeInsets.all(32),
         children: [
           _buildUserInfoCard(context, currentUser),
+          const SizedBox(height: 16),
+          _buildSubjectsSection(context, currentUser),
           const SizedBox(height: 32),
           Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -858,6 +862,133 @@ class AttendanceScreen extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildSubjectsSection(BuildContext context, dynamic user) {
+    if (user?.subjects == null || user.subjects.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionHeader('Your Subjects'),
+        const SizedBox(height: 12),
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.05),
+                blurRadius: 10,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: user.subjects.length,
+            separatorBuilder: (context, index) => Divider(
+              height: 1,
+              color: Colors.grey[200],
+            ),
+            itemBuilder: (context, index) {
+              final subject = user.subjects[index];
+              return ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                leading: Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: subject.isLab ? Colors.purple[50] : Colors.blue[50],
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    subject.isLab ? Icons.science : Icons.book,
+                    color: subject.isLab ? Colors.purple[700] : Colors.blue[700],
+                  ),
+                ),
+                title: Text(
+                  subject.name,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
+                  ),
+                ),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 4),
+                    Text(
+                      subject.code,
+                      style: TextStyle(
+                        color: Colors.grey[600],
+                        fontSize: 12,
+                      ),
+                    ),
+                    if (subject.hasSubSections) ...[
+                      const SizedBox(height: 4),
+                      Wrap(
+                        spacing: 4,
+                        children: subject.subSubject!.map((sub) {
+                          final sectionLabel = sub.subjectBreakName
+                              .split('_')
+                              .lastWhere(
+                                (String part) => part.trim().isNotEmpty,
+                                orElse: () => '',
+                              )
+                              .trim();
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.grey[200],
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              'Sec $sectionLabel',
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: Colors.grey[700],
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ],
+                  ],
+                ),
+                trailing: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: subject.isLab ? Colors.purple[100] : Colors.blue[100],
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    subject.isLab ? 'Lab' : 'Theory',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: subject.isLab ? Colors.purple[800] : Colors.blue[800],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 

@@ -134,23 +134,30 @@ class ErpApiService {
     }
   }
 
-  /// Get user profile information
+  /// Get user profile information (includes subjects)
   Future<Map<String, dynamic>> getUserProfile(int userId) async {
     try {
       final response = await _dio.get(
-        '/api/User/GetByUserId/$userId',
-        queryParameters: {'y': '0'},
+        '/api/User',
+        queryParameters: {
+          'Id': userId,
+          'val': '0',
+          'val1': '0',
+          'val2': '0',
+          'val3': '0',
+        },
         options: Options(
           headers: _buildAuthHeaders(),
         ),
       );
 
       if (response.statusCode == 200) {
-        print('👤 User profile data received');
+        print('👤 User profile data received (with subjects)');
         print('   Father: ${response.data['fatherName']}');
         print('   Mother: ${response.data['motherName']}');
         print('   Gender: ${response.data['gender']}');
         print('   Course: ${response.data['courseName']}');
+        print('   Subjects: ${response.data['stuSubjectList']?.length ?? 0}');
         return response.data;
       }
 
