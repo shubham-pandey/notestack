@@ -233,6 +233,115 @@ class ErpApiService {
     }
   }
 
+  /// Get detailed subject-wise attendance (present-absent per lecture)
+  /// This fetches from: /api/SubjectAttendance/GetPresentAbsentStudent
+  Future<Map<String, dynamic>> getDetailedSubjectAttendance(
+    int userId, {
+    bool isDateWise = false,
+    int termId = 0,
+    int y = 0,
+  }) async {
+    try {
+      print('📊 Fetching detailed subject attendance for user: $userId');
+      print('   URL: /api/SubjectAttendance/GetPresentAbsentStudent');
+      print('   Query Params: isDateWise=$isDateWise, termId=$termId, userId=$userId, y=$y');
+      
+      final response = await _dio.get(
+        '/api/SubjectAttendance/GetPresentAbsentStudent',
+        queryParameters: {
+          'isDateWise': isDateWise,
+          'termId': termId,
+          'userId': userId,
+          'y': y,
+        },
+        options: Options(
+          headers: _buildAuthHeaders(),
+        ),
+      );
+
+      print('📡 Response Status: ${response.statusCode}');
+      print('📦 Response Data Type: ${response.data.runtimeType}');
+      
+      if (response.statusCode == 200) {
+        print('✅ Detailed attendance fetched successfully');
+        
+        // Log the full response structure
+        if (response.data is Map<String, dynamic>) {
+          final responseMap = response.data as Map<String, dynamic>;
+          print('');
+          print('═══════════════════════════════════════════════════');
+          print('📋 FULL API RESPONSE STRUCTURE:');
+          print('═══════════════════════════════════════════════════');
+          print('Top-level keys: ${responseMap.keys.toList()}');
+          print('');
+          print('🔍 KEY DETAILS:');
+          print('  • attendance: ${responseMap['attendance']}');
+          print('  • businessDays: ${responseMap['businessDays']}');
+          print('  • attendanceData length: ${(responseMap['attendanceData'] as List?)?.length ?? 0}');
+          print('  • extraLectures length: ${(responseMap['extraLectures'] as List?)?.length ?? 0}');
+          print('  • stdSubAtdDetails exists: ${responseMap['stdSubAtdDetails'] != null}');
+          
+          if (responseMap['stdSubAtdDetails'] is Map<String, dynamic>) {
+            final stdSubAtd = responseMap['stdSubAtdDetails'] as Map<String, dynamic>;
+            print('');
+            print('📌 stdSubAtdDetails keys: ${stdSubAtd.keys.toList()}');
+            print('');
+            print('   • subjects (top-level) length: ${(stdSubAtd['subjects'] as List?)?.length ?? 0}');
+            if (stdSubAtd['subjects'] != null) {
+              final subjects = stdSubAtd['subjects'] as List;
+              print('');
+              print('   📚 SUBJECT LIST FROM API:');
+              for (int i = 0; i < subjects.length; i++) {
+                final subj = subjects[i];
+                if (subj is Map<String, dynamic>) {
+                  print('      [$i] ${subj['name']} (${subj['code']})');
+                  print('          - totalLeactures: ${subj['totalLeactures']}');
+                  print('          - presentLeactures: ${subj['presentLeactures']}');
+                  print('          - absentLeactures: ${subj['absentLeactures']}');
+                  print('          - percentageAttendance: ${subj['percentageAttendance']}');
+                }
+              }
+            }
+            
+            print('');
+            print('   • studentSubjectAttendance (nested) length: ${(stdSubAtd['studentSubjectAttendance'] as List?)?.length ?? 0}');
+            print('   • overallPercentage: ${stdSubAtd['overallPercentage']}');
+            print('   • overallPresent: ${stdSubAtd['overallPresent']}');
+            print('   • overallLecture: ${stdSubAtd['overallLecture']}');
+          }
+          print('═══════════════════════════════════════════════════');
+          print('');
+        }
+        
+        return {
+          'success': true,
+          'data': response.data,
+        };
+      }
+
+      print('⚠️ Status Code Not 200: ${response.statusCode}');
+      return {
+        'success': false,
+        'error': 'Failed to fetch detailed attendance - Status ${response.statusCode}',
+      };
+    } on DioException catch (e) {
+      print('❌ DioException fetching detailed attendance');
+      print('   Type: ${e.type}');
+      print('   Message: ${e.message}');
+      print('   Status Code: ${e.response?.statusCode}');
+      return {
+        'success': false,
+        'error': 'DioException: ${e.message}',
+      };
+    } catch (e) {
+      print('❌ Error fetching detailed attendance: $e');
+      return {
+        'success': false,
+        'error': 'Failed to fetch detailed attendance: $e',
+      };
+    }
+  }
+
   /// Get overall attendance summary
   Future<Map<String, dynamic>> getOverallAttendance(int userId) async {
     try {

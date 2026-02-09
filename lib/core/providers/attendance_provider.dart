@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:notestack/core/models/attendance.dart';
+import 'package:notestack/core/models/attendance_response.dart';
 import 'package:notestack/core/models/erp_models.dart';
 import 'package:notestack/shared/services/erp_api_service.dart';
 import 'package:notestack/shared/services/erp_storage_service.dart';
@@ -50,6 +51,10 @@ class AttendanceNotifier extends StateNotifier<AsyncValue<OverallAttendance>> {
         print('   Subjects: ${_currentUser!.subjects?.length ?? "NULL"}');
         print('═══════════════════════════════════════════');
         await loadAttendance();
+        
+        // Invalidate the detailed attendance provider so it fetches fresh data
+        print('🔄 SESSION - Invalidating detailedAttendanceProvider');
+        _ref.invalidate(detailedAttendanceProvider);
       } else {
         // No saved session, show empty state
         print('ℹ️ No saved session found');
@@ -216,6 +221,10 @@ class AttendanceNotifier extends StateNotifier<AsyncValue<OverallAttendance>> {
         // Refresh semester and section with fresh data
         await refreshSemesterAndSection();
         
+        // Invalidate the detailed attendance provider so it fetches fresh data
+        print('🔄 LOGIN - Invalidating detailedAttendanceProvider');
+        _ref.invalidate(detailedAttendanceProvider);
+        
         return {'success': true, 'user': _currentUser};
       }
       
@@ -305,4 +314,102 @@ final subjectAttendanceProvider = Provider.family<SubjectAttendance?, String>((r
       ),
     ),
   );
+});
+
+// Provider for detailed attendance response
+final detailedAttendanceProvider = FutureProvider<AttendanceResponse?>((ref) async {
+  print('╔═══════════════════════════════════════════╗');
+  print('║ DETAILED ATTENDANCE PROVIDER              ║');
+  print('╚═══════════════════════════════════════════╝');
+  
+  final apiService = ref.watch(erpApiServiceProvider);
+  
+  print('🔐 Authentication Status:');
+  print('   Authenticated: ${apiService.isAuthenticated}');
+  print('   User ID: ${apiService.userId ?? "null"}');
+  print('   Bearer Token: ${apiService.isAuthenticated ? "✓" : "✗"}');
+  
+  if (!apiService.isAuthenticated || apiService.userId == null) {
+    print('');
+    print('❌ PROVIDER ERROR: Not authenticated or no user ID');
+    print('╔═══════════════════════════════════════════╗');
+    return null;
+  }
+  
+  try {
+    print('');
+    print('📡 STEP 1: API Call');
+    print('   Endpoint: getDetailedSubjectAttendance');
+    print('   User ID: ${apiService.userId}');
+    print('   Parameters: isDateWise=false, termId=0, y=0');
+    
+    final result = await apiService.getDetailedSubjectAttendance(
+      apiService.userId!,
+      isDateWise: false,
+      termId: 0,
+      y: 0,
+    );
+    
+    print('');
+    print('📦 STEP 2: API Response Structure');
+    print('   Success: ${result['success']}');
+    print('   Has Data: ${result['data'] != null}');
+    print('   Top-level Keys: ${(result['data'] as Map?)?.keys.toList() ?? []}');
+    
+    if (result['success'] == true && result['data'] != null) {
+      print('');
+      print('🔄 STEP 3: Parsing Response to Custom Models');
+      print('   Calling AttendanceResponse.fromJson()...');
+      try {
+        final attendance = AttendanceResponse.fromJson(result['data']);
+        
+        print('');
+        print('✅ STEP 4: Parsing Success!');
+        print('   Attendance Data Records: ${attendance.attendanceData.length}');
+        print('   Extra Lectures: ${attendance.extraLectures.length}');
+        print('   Overall Stats: ${attendance.stats.overallPercentage}%');
+        print('');
+        if (attendance.stdSubAtdDetails != null) {
+          print('   Student Details:');
+          print('      Name: ${attendance.stdSubAtdDetails!.studentName}');
+          print('      Roll: ${attendance.stdSubAtdDetails!.rollNumber}');
+          print('      Subjects Count: ${attendance.stdSubAtdDetails!.subjects.length}');
+          print('');
+          print('   Subject List:');
+          for (int i = 0; i < attendance.stdSubAtdDetails!.subjects.length; i++) {
+            final subj = attendance.stdSubAtdDetails!.subjects[i];
+            print('      [$i] ${subj.name} (${subj.code})');
+            print('           Total: ${subj.totalLeactures}, Present: ${subj.presentLeactures}, %: ${subj.percentageAttendance}%');
+          }
+          print('      Overall: ${attendance.stdSubAtdDetails!.overallPercentage}% (${attendance.stdSubAtdDetails!.overallPresent}/${attendance.stdSubAtdDetails!.overallLecture})');
+        }
+        print('');
+        print('╔═══════════════════════════════════════════╗');
+        print('║ ✅ PROVIDER READY TO RETURN DATA          ║');
+        print('╚═══════════════════════════════════════════╝');
+        return attendance;
+      } catch (parseError) {
+        print('');
+        print('❌ PARSING ERROR');
+        print('   Error: $parseError');
+        print('   Stack: ${StackTrace.current}');
+        print('╔═══════════════════════════════════════════╗');
+        return null;
+      }
+    }
+
+    print('');
+    print('⚠️ PROVIDER WARNING: Response indicates failure');
+    print('   Success: ${result['success']}');
+    print('   Error: ${result['error']}');
+    print('╔═══════════════════════════════════════════╗');
+    return null;
+  } catch (e) {
+    print('');
+    print('❌ PROVIDER ERROR');
+    print('   Exception: $e');
+    print('   Stack: ${StackTrace.current}');
+    print('╔═══════════════════════════════════════════╗');
+    return null;
+  }
 });

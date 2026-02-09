@@ -2,8 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:notestack/core/providers/attendance_provider.dart';
 import 'package:notestack/core/models/attendance.dart';
+import 'package:notestack/core/models/attendance_response.dart';
 import 'package:notestack/features/attendance/screens/subject_attendance_detail_screen.dart';
 import 'package:notestack/features/attendance/screens/erp_login_screen.dart';
+
+// Provider to manage expanded subject ID
+final expandedSubjectProvider = StateProvider<String?>((ref) => null);
 
 class AttendanceScreen extends ConsumerWidget {
   const AttendanceScreen({super.key});
@@ -12,6 +16,8 @@ class AttendanceScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final attendanceAsync = ref.watch(attendanceProvider);
     final attendanceNotifier = ref.read(attendanceProvider.notifier);
+    final detailedAttendance = ref.watch(detailedAttendanceProvider);
+    final expandedSubjectId = ref.watch(expandedSubjectProvider);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF3F4F6),
@@ -100,31 +106,218 @@ class AttendanceScreen extends ConsumerWidget {
             return _buildLoginPrompt(context, ref);
           }
           
-          // Check if subjects list is empty (no attendance data)
-          if (overall.subjects.isEmpty) {
-            print('   ℹ️ No attendance data - showing empty state');
+          // Check if we have NO data from either source
+          final hasOverallAttendance = overall.subjects.isNotEmpty;
+          final isDetailedLoading = detailedAttendance.isLoading;
+          final hasDetailedData = detailedAttendance.whenOrNull(
+            data: (attendance) => attendance?.stdSubAtdDetails?.subjects.isNotEmpty ?? false,
+          ) ?? false;
+          
+          // Only show no data message if both sources have no data AND detailed is not loading
+          if (!hasOverallAttendance && !hasDetailedData && !isDetailedLoading) {
+            print('   ℹ️ No attendance data from any source - showing empty state');
             return _buildNoAttendanceState(context, ref, currentUser);
           }
           
-          print('   ✅ Showing attendance data with subjects');
+          print('   ✅ Showing attendance data');
           // Show attendance data
           return RefreshIndicator(
             onRefresh: () => attendanceNotifier.refreshAttendance(),
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                _buildUserInfoCard(context, currentUser),
-                const SizedBox(height: 16),
-                _buildSubjectsSection(context, currentUser),
-                const SizedBox(height: 16),
-                _buildOverallAttendanceCard(context, overall),
-                const SizedBox(height: 24),
-                _buildSectionHeader('Subject-wise Attendance'),
-                const SizedBox(height: 12),
-                ...overall.subjects.map((subject) => _buildSubjectCard(
-                  context,
-                  subject,
-                )),
+                // Show detailed attendance FIRST (if available)
+                detailedAttendance.when(
+                  data: (attendance) {
+                    if (attendance == null ||
+                        attendance.stdSubAtdDetails == null ||
+                        attendance.stdSubAtdDetails!.subjects.isEmpty) {
+                      return const SizedBox.shrink();
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 16),
+                        Container(
+                          padding: const EdgeInsets.all(24),
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [Colors.blue.shade400, Colors.blue.shade600],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            borderRadius: BorderRadius.circular(20),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.blue.withOpacity(0.3),
+                                blurRadius: 20,
+                                offset: const Offset(0, 8),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              const Text(
+                                'Overall Attendance',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(height: 24),
+                              // Circular progress indicator
+                              Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  SizedBox(
+                                    width: 140,
+                                    height: 140,
+                                    child: CircularProgressIndicator(
+                                      value: attendance.stdSubAtdDetails!.overallPercentage / 100,
+                                      strokeWidth: 10,
+                                      backgroundColor: Colors.white.withOpacity(0.3),
+                                      valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
+                                    ),
+                                  ),
+                                  Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Text(
+                                        '${attendance.stdSubAtdDetails!.overallPercentage.toStringAsFixed(1)}%',
+                                        style: const TextStyle(
+                                          fontSize: 42,
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        '${attendance.stdSubAtdDetails!.overallPresent.toInt()}/${attendance.stdSubAtdDetails!.overallLecture.toInt()}',
+                                        style: TextStyle(
+                                          fontSize: 16,
+                                          color: Colors.white.withOpacity(0.9),
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 24),
+                              // Required classes info
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withOpacity(0.15),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: Colors.white.withOpacity(0.3)),
+                                ),
+                                child: attendance.stdSubAtdDetails!.overallPercentage >= 75
+                                    ? Row(
+                                        children: [
+                                          Icon(Icons.check_circle, color: Colors.white, size: 20),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  'Maintaining 75%',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    color: Colors.white.withOpacity(0.9),
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  'Can skip ${_calculateSkippableClasses(attendance.stdSubAtdDetails!.overallLecture.toInt(), attendance.stdSubAtdDetails!.overallPresent.toInt())} classes',
+                                                  style: const TextStyle(
+                                                    fontSize: 14,
+                                                    color: Colors.white,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      )
+                                    : Row(
+                                        children: [
+                                          Icon(Icons.warning_amber_rounded, color: Colors.white, size: 20),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  'To reach 75%',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    color: Colors.white.withOpacity(0.9),
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  'Attend ${_calculateRequiredClasses(attendance.stdSubAtdDetails!.overallLecture.toInt(), attendance.stdSubAtdDetails!.overallPresent.toInt())} more classes',
+                                                  style: const TextStyle(
+                                                    fontSize: 14,
+                                                    color: Colors.white,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        ...attendance.stdSubAtdDetails!.subjects
+                            .map((subject) => _buildDetailedSubjectCard(
+                                  context: context,
+                                  subject: subject,
+                                  attendanceRecords: attendance.attendanceData,
+                                  extraLectureRecords: attendance.extraLectures,
+                                  isExpanded: expandedSubjectId == subject.code,
+                                  onTap: () {
+                                    ref.read(expandedSubjectProvider.notifier).state = 
+                                      expandedSubjectId == subject.code ? null : subject.code;
+                                  },
+                                )),
+                        const SizedBox(height: 24),
+                      ],
+                    );
+                  },
+                  loading: () => Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildSectionHeader('📊 ERP Subject-wise Attendance'),
+                      const SizedBox(height: 12),
+                      const Center(child: CircularProgressIndicator()),
+                      const SizedBox(height: 24),
+                    ],
+                  ),
+                  error: (error, stack) => const SizedBox.shrink(),
+                ),
+                
+                // Show overall attendance card if available
+                if (hasOverallAttendance) ...[
+                  _buildOverallAttendanceCard(context, overall),
+                  const SizedBox(height: 24),
+                  _buildSectionHeader('Subject-wise Attendance'),
+                  const SizedBox(height: 12),
+                  ...overall.subjects.map((subject) => _buildSubjectCard(
+                    context,
+                    subject,
+                  )),
+                ],
               ],
             ),
           );
@@ -213,8 +406,6 @@ class AttendanceScreen extends ConsumerWidget {
         padding: const EdgeInsets.all(32),
         children: [
           _buildUserInfoCard(context, currentUser),
-          const SizedBox(height: 16),
-          _buildSubjectsSection(context, currentUser),
           const SizedBox(height: 32),
           Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -879,137 +1070,355 @@ class AttendanceScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildSubjectsSection(BuildContext context, dynamic user) {
-    print('🔍 _buildSubjectsSection called');
-    print('   user is null: ${user == null}');
-    print('   user.subjects is null: ${user?.subjects == null}');
-    print('   user.subjects length: ${user?.subjects?.length}');
+  Widget _buildDetailedSubjectCard({
+    required BuildContext context,
+    required dynamic subject,
+    required List<AttendanceDataRecord> attendanceRecords,
+    required List<AttendanceDataRecord> extraLectureRecords,
+    required bool isExpanded,
+    required VoidCallback onTap,
+  }) {
+    final percentage = subject.percentageAttendance as double? ?? 0.0;
+    final color = _getColorForPercentage(percentage);
+    final totalLectures = subject.totalLeactures as int? ?? 0;
+    final presentLectures = subject.presentLeactures as int? ?? 0;
+
+    // Combine both attendance and extra lecture records
+    final allRecords = [...attendanceRecords, ...extraLectureRecords];
     
-    if (user?.subjects == null || user.subjects.isEmpty) {
-      print('   ⚠️ Returning empty widget - no subjects');
-      return const SizedBox.shrink();
+    // Filter attendance records for this subject by subjectId
+    final subjectId = subject.id as int?;
+    final subjectRecords = allRecords
+        .where((record) => record.subjectId == subjectId)
+        .toList();
+    
+    // Group by date and detect dual attendance
+    final Map<String, Map<String, dynamic>> recordsByDate = {};
+    for (final record in subjectRecords) {
+      final dateKey = '${record.absentDate.day.toString().padLeft(2, '0')}-${record.absentDate.month.toString().padLeft(2, '0')}-${record.absentDate.year.toString().substring(2)}';
+      if (!recordsByDate.containsKey(dateKey)) {
+        recordsByDate[dateKey] = {
+          'records': <AttendanceDataRecord>[],
+        };
+      }
+      recordsByDate[dateKey]!['records'].add(record);
     }
 
-    print('   ✅ Building subjects section with ${user.subjects.length} subjects');
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildSectionHeader('Your Subjects'),
-        const SizedBox(height: 12),
-        Container(
+    // Classify dual attendance types
+    for (final dateEntry in recordsByDate.entries) {
+      final records = dateEntry.value['records'] as List<AttendanceDataRecord>;
+      
+      if (records.length > 1) {
+        // This is a duplicate entry
+        final absentCount = records.where((r) => r.isAbsent).length;
+        final presentCount = records.where((r) => !r.isAbsent).length;
+        
+        if (absentCount > 0 && presentCount > 0) {
+          dateEntry.value['dualType'] = 'CONFLICT';
+        } else if (absentCount > 1) {
+          dateEntry.value['dualType'] = 'DUAL_ABSENT';
+        } else if (presentCount > 1) {
+          dateEntry.value['dualType'] = 'DUAL_PRESENT';
+        }
+      }
+      
+      // Store counts
+      dateEntry.value['absentCount'] = records.where((r) => r.isAbsent).length;
+      dateEntry.value['presentCount'] = records.where((r) => !r.isAbsent).length;
+    }
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 16),
+      elevation: 2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 300),
           decoration: BoxDecoration(
-            color: Colors.white,
             borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.05),
-                blurRadius: 10,
-                offset: const Offset(0, 2),
-              ),
-            ],
+            color: Colors.white,
           ),
-          child: ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: user.subjects.length,
-            separatorBuilder: (context, index) => Divider(
-              height: 1,
-              color: Colors.grey[200],
-            ),
-            itemBuilder: (context, index) {
-              final subject = user.subjects[index];
-              return ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                leading: Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: subject.isLab ? Colors.purple[50] : Colors.blue[50],
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    subject.isLab ? Icons.science : Icons.book,
-                    color: subject.isLab ? Colors.purple[700] : Colors.blue[700],
-                  ),
-                ),
-                title: Text(
-                  subject.name,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
-                  ),
-                ),
-                subtitle: Column(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Header with subject name and percentage
+              Padding(
+                padding: const EdgeInsets.all(18),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const SizedBox(height: 4),
-                    Text(
-                      subject.code,
-                      style: TextStyle(
-                        color: Colors.grey[600],
-                        fontSize: 12,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            subject.name,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF1F2937),
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            subject.code,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Colors.grey[500],
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    if (subject.hasSubSections) ...[
-                      const SizedBox(height: 4),
-                      Wrap(
-                        spacing: 4,
-                        children: subject.subSubject!.map<Widget>((sub) {
-                          final sectionLabel = sub.subjectBreakName
-                              .split('_')
-                              .lastWhere(
-                                (String part) => part.trim().isNotEmpty,
-                                orElse: () => '',
-                              )
-                              .trim();
-                          return Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
+                    const SizedBox(width: 12),
+                    Column(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: color.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: color.withOpacity(0.3)),
+                          ),
+                          child: Text(
+                            '${percentage.toStringAsFixed(1)}%',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: color,
                             ),
-                            decoration: BoxDecoration(
-                              color: Colors.grey[200],
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              'Sec $sectionLabel',
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: Colors.grey[700],
-                              ),
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                    ],
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Icon(
+                          isExpanded ? Icons.expand_less : Icons.expand_more,
+                          color: Colors.grey[600],
+                        ),
+                      ],
+                    ),
                   ],
                 ),
-                trailing: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: subject.isLab ? Colors.purple[100] : Colors.blue[100],
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    subject.isLab ? 'Lab' : 'Theory',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: subject.isLab ? Colors.purple[800] : Colors.blue[800],
+              ),
+              
+              if (!isExpanded) ...[
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: totalLectures > 0 ? presentLectures / totalLectures : 0,
+                      backgroundColor: Colors.grey[200],
+                      valueColor: AlwaysStoppedAnimation<Color>(color),
+                      minHeight: 6,
                     ),
                   ),
                 ),
-              );
-            },
+                const SizedBox(height: 14),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Text(
+                        '$presentLectures/$totalLectures classes',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Colors.grey[600],
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      if (percentage < 75)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.orange[50],
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: Colors.orange.withOpacity(0.4)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.warning_amber_rounded, size: 14, color: Colors.orange[700]),
+                              const SizedBox(width: 4),
+                              Text(
+                                'Need ${subject.calculateRequiredToMaintain75()}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.orange[700],
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      else
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.green[50],
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: Colors.green.withOpacity(0.4)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.check_circle, size: 14, color: Colors.green[700]),
+                              const SizedBox(width: 4),
+                              Text(
+                                'Can skip ${subject.calculateCanSkip()}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.green[700],
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+              ] else ...[
+                Divider(height: 1, color: Colors.grey[200]),
+                Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Attendance Details',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.grey[800],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      if (recordsByDate.isEmpty)
+                        Center(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 20),
+                            child: Text(
+                              'No attendance records found',
+                              style: TextStyle(color: Colors.grey[500]),
+                            ),
+                          ),
+                        )
+                      else
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: DataTable(
+                            columnSpacing: 20,
+                            headingRowColor: MaterialStateProperty.all(Colors.grey[100]),
+                            columns: const [
+                              DataColumn(
+                                label: Text(
+                                  'Date',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF1F2937),
+                                  ),
+                                ),
+                              ),
+                              DataColumn(
+                                label: Text(
+                                  'Status',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF1F2937),
+                                  ),
+                                ),
+                              ),
+                            ],
+                            rows: recordsByDate.entries.map((entry) {
+                              final dateStr = entry.key;
+                              final dateData = entry.value;
+                              final absentCount = (dateData['absentCount'] as int?) ?? 0;
+                              final presentCount = (dateData['presentCount'] as int?) ?? 0;
+                              final dualType = dateData['dualType'] as String?;
+                              final hasAbsent = absentCount > 0;
+                              
+                              // Determine display text based on dual attendance classification
+                              String statusText = '';
+                              Color statusBgColor = Colors.white;
+                              Color statusTextColor = Colors.black;
+                              
+                              if (dualType == 'DUAL_ABSENT') {
+                                statusText = List.filled(absentCount, 'A').join();
+                                statusBgColor = Colors.red[100]!;
+                                statusTextColor = Colors.red[800]!;
+                              } else if (dualType == 'DUAL_PRESENT') {
+                                statusText = 'PP';
+                                statusBgColor = Colors.green[100]!;
+                                statusTextColor = Colors.green[800]!;
+                              } else if (dualType == 'CONFLICT') {
+                                statusText = 'Conflict';
+                                statusBgColor = Colors.orange[100]!;
+                                statusTextColor = Colors.orange[900]!;
+                              } else if (hasAbsent) {
+                                statusText = '$absentCount A';
+                                statusBgColor = Colors.red[50]!;
+                                statusTextColor = Colors.red[800]!;
+                              } else {
+                                statusText = presentCount > 1 ? '$presentCount P' : 'P';
+                                statusBgColor = Colors.green[50]!;
+                                statusTextColor = Colors.green[800]!;
+                              }
+                              
+                              return DataRow(
+                                cells: [
+                                  DataCell(
+                                    Text(
+                                      dateStr,
+                                      style: const TextStyle(fontSize: 13),
+                                    ),
+                                  ),
+                                  DataCell(
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                      decoration: BoxDecoration(
+                                        color: statusBgColor,
+                                        borderRadius: BorderRadius.circular(6),
+                                        border: Border.all(
+                                          color: statusTextColor.withOpacity(0.3),
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            statusText,
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: statusTextColor,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              );
+                            }).toList(),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 
