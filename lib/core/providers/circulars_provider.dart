@@ -55,7 +55,19 @@ class CircularsNotifier extends StateNotifier<CircularsState> {
   Future<void> loadCirculars() async {
     state = state.copyWith(isLoading: true);
     try {
+      print('[CircularsProvider] Starting to load circulars...');
       final circulars = await _supabaseService.fetchCirculars();
+      print('[CircularsProvider] ✅ Loaded ${circulars.length} circulars');
+      
+      if (circulars.isEmpty) {
+        print('[CircularsProvider] ⚠️ No circulars returned from Supabase');
+      } else {
+        for (var i = 0; i < circulars.length && i < 3; i++) {
+          final c = circulars[i];
+          print('[CircularsProvider]   [${i + 1}] ${c.title} (${c.issueDate})');
+        }
+      }
+      
       state = state.copyWith(
         allCirculars: circulars,
         filteredCirculars: circulars,
@@ -63,6 +75,7 @@ class CircularsNotifier extends StateNotifier<CircularsState> {
         error: null,
       );
     } catch (e) {
+      print('[CircularsProvider] ❌ Error loading circulars: $e');
       state = state.copyWith(
         isLoading: false,
         error: e.toString(),
@@ -84,11 +97,14 @@ class CircularsNotifier extends StateNotifier<CircularsState> {
   }
 
   Future<void> refreshCirculars() async {
+    print('[CircularsProvider] 🔄 Refreshing circulars...');
     state = state.copyWith(isSyncing: true);
     try {
       await loadCirculars();
+      print('[CircularsProvider] ✅ Refresh completed');
       state = state.copyWith(isSyncing: false);
     } catch (e) {
+      print('[CircularsProvider] ❌ Refresh error: $e');
       state = state.copyWith(isSyncing: false, error: e.toString());
     }
   }

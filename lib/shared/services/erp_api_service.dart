@@ -106,17 +106,28 @@ class ErpApiService {
       
       String errorMessage = 'Login failed. Please check your credentials.';
       
-      if (e.response?.data != null) {
+      // Check for server errors (5xx)
+      if (e.response?.statusCode != null && e.response!.statusCode! >= 500) {
+        errorMessage = 'The ERP server is temporarily unavailable. Please try again later.';
+      }
+      // Check for client errors (4xx)
+      else if (e.response?.statusCode != null && e.response!.statusCode! >= 400 && e.response!.statusCode! < 500) {
+        errorMessage = 'Invalid username or password. Please check your credentials.';
+      }
+      // Check for connection errors
+      else if (e.type == DioExceptionType.connectionTimeout || 
+               e.type == DioExceptionType.receiveTimeout) {
+        errorMessage = 'Connection timeout. Please check your internet connection.';
+      } else if (e.type == DioExceptionType.connectionError) {
+        errorMessage = 'Cannot connect to ERP server. Please check your internet connection.';
+      }
+      // Fall back to API error message if available
+      else if (e.response?.data != null) {
         if (e.response!.data is Map && e.response!.data['error_description'] != null) {
           errorMessage = e.response!.data['error_description'];
         } else if (e.response!.data is Map && e.response!.data['error'] != null) {
           errorMessage = e.response!.data['error'];
         }
-      } else if (e.type == DioExceptionType.connectionTimeout || 
-                 e.type == DioExceptionType.receiveTimeout) {
-        errorMessage = 'Connection timeout. Please check your internet connection.';
-      } else if (e.type == DioExceptionType.connectionError) {
-        errorMessage = 'Cannot connect to ERP server. Please check your internet connection.';
       }
       
       return {

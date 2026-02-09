@@ -5,9 +5,7 @@ import 'package:notestack/core/models/attendance.dart';
 import 'package:notestack/core/models/attendance_response.dart';
 import 'package:notestack/features/attendance/screens/subject_attendance_detail_screen.dart';
 import 'package:notestack/features/attendance/screens/erp_login_screen.dart';
-
-// Provider to manage expanded subject ID
-final expandedSubjectProvider = StateProvider<String?>((ref) => null);
+import 'package:notestack/features/attendance/screens/daily_attendance_screen.dart';
 
 class AttendanceScreen extends ConsumerWidget {
   const AttendanceScreen({super.key});
@@ -17,7 +15,6 @@ class AttendanceScreen extends ConsumerWidget {
     final attendanceAsync = ref.watch(attendanceProvider);
     final attendanceNotifier = ref.read(attendanceProvider.notifier);
     final detailedAttendance = ref.watch(detailedAttendanceProvider);
-    final expandedSubjectId = ref.watch(expandedSubjectProvider);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF3F4F6),
@@ -285,10 +282,16 @@ class AttendanceScreen extends ConsumerWidget {
                                   subject: subject,
                                   attendanceRecords: attendance.attendanceData,
                                   extraLectureRecords: attendance.extraLectures,
-                                  isExpanded: expandedSubjectId == subject.code,
                                   onTap: () {
-                                    ref.read(expandedSubjectProvider.notifier).state = 
-                                      expandedSubjectId == subject.code ? null : subject.code;
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (context) => DailyAttendanceScreen(
+                                          subject: subject,
+                                          attendanceRecords: attendance.attendanceData,
+                                          extraLectureRecords: attendance.extraLectures,
+                                        ),
+                                      ),
+                                    );
                                   },
                                 )),
                         const SizedBox(height: 24),
@@ -1075,57 +1078,12 @@ class AttendanceScreen extends ConsumerWidget {
     required dynamic subject,
     required List<AttendanceDataRecord> attendanceRecords,
     required List<AttendanceDataRecord> extraLectureRecords,
-    required bool isExpanded,
     required VoidCallback onTap,
   }) {
     final percentage = subject.percentageAttendance as double? ?? 0.0;
     final color = _getColorForPercentage(percentage);
     final totalLectures = subject.totalLeactures as int? ?? 0;
     final presentLectures = subject.presentLeactures as int? ?? 0;
-
-    // Combine both attendance and extra lecture records
-    final allRecords = [...attendanceRecords, ...extraLectureRecords];
-    
-    // Filter attendance records for this subject by subjectId
-    final subjectId = subject.id as int?;
-    final subjectRecords = allRecords
-        .where((record) => record.subjectId == subjectId)
-        .toList();
-    
-    // Group by date and detect dual attendance
-    final Map<String, Map<String, dynamic>> recordsByDate = {};
-    for (final record in subjectRecords) {
-      final dateKey = '${record.absentDate.day.toString().padLeft(2, '0')}-${record.absentDate.month.toString().padLeft(2, '0')}-${record.absentDate.year.toString().substring(2)}';
-      if (!recordsByDate.containsKey(dateKey)) {
-        recordsByDate[dateKey] = {
-          'records': <AttendanceDataRecord>[],
-        };
-      }
-      recordsByDate[dateKey]!['records'].add(record);
-    }
-
-    // Classify dual attendance types
-    for (final dateEntry in recordsByDate.entries) {
-      final records = dateEntry.value['records'] as List<AttendanceDataRecord>;
-      
-      if (records.length > 1) {
-        // This is a duplicate entry
-        final absentCount = records.where((r) => r.isAbsent).length;
-        final presentCount = records.where((r) => !r.isAbsent).length;
-        
-        if (absentCount > 0 && presentCount > 0) {
-          dateEntry.value['dualType'] = 'CONFLICT';
-        } else if (absentCount > 1) {
-          dateEntry.value['dualType'] = 'DUAL_ABSENT';
-        } else if (presentCount > 1) {
-          dateEntry.value['dualType'] = 'DUAL_PRESENT';
-        }
-      }
-      
-      // Store counts
-      dateEntry.value['absentCount'] = records.where((r) => r.isAbsent).length;
-      dateEntry.value['presentCount'] = records.where((r) => !r.isAbsent).length;
-    }
 
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
@@ -1177,244 +1135,105 @@ class AttendanceScreen extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    Column(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: color.withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: color.withOpacity(0.3)),
-                          ),
-                          child: Text(
-                            '${percentage.toStringAsFixed(1)}%',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              color: color,
-                            ),
-                          ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: color.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: color.withOpacity(0.3)),
+                      ),
+                      child: Text(
+                        '${percentage.toStringAsFixed(1)}%',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: color,
                         ),
-                        const SizedBox(height: 8),
-                        Icon(
-                          isExpanded ? Icons.expand_less : Icons.expand_more,
-                          color: Colors.grey[600],
-                        ),
-                      ],
+                      ),
                     ),
                   ],
                 ),
               ),
               
-              if (!isExpanded) ...[
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 18),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: totalLectures > 0 ? presentLectures / totalLectures : 0,
-                      backgroundColor: Colors.grey[200],
-                      valueColor: AlwaysStoppedAnimation<Color>(color),
-                      minHeight: 6,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: totalLectures > 0 ? presentLectures / totalLectures : 0,
+                    backgroundColor: Colors.grey[200],
+                    valueColor: AlwaysStoppedAnimation<Color>(color),
+                    minHeight: 6,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Text(
+                      '$presentLectures/$totalLectures classes',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Colors.grey[600],
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 18),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Text(
-                        '$presentLectures/$totalLectures classes',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: Colors.grey[600],
-                          fontWeight: FontWeight.w500,
+                    if (percentage < 75)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.orange[50],
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.orange.withOpacity(0.4)),
                         ),
-                      ),
-                      if (percentage < 75)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: Colors.orange[50],
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: Colors.orange.withOpacity(0.4)),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.warning_amber_rounded, size: 14, color: Colors.orange[700]),
-                              const SizedBox(width: 4),
-                              Text(
-                                'Need ${subject.calculateRequiredToMaintain75()}',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.orange[700],
-                                  fontWeight: FontWeight.w600,
-                                ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.warning_amber_rounded, size: 14, color: Colors.orange[700]),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Need ${subject.calculateRequiredToMaintain75()}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.orange[700],
+                                fontWeight: FontWeight.w600,
                               ),
-                            ],
-                          ),
-                        )
-                      else
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: Colors.green[50],
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: Colors.green.withOpacity(0.4)),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.check_circle, size: 14, color: Colors.green[700]),
-                              const SizedBox(width: 4),
-                              Text(
-                                'Can skip ${subject.calculateCanSkip()}',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.green[700],
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 18),
-              ] else ...[
-                Divider(height: 1, color: Colors.grey[200]),
-                Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Attendance Details',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.grey[800],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      if (recordsByDate.isEmpty)
-                        Center(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 20),
-                            child: Text(
-                              'No attendance records found',
-                              style: TextStyle(color: Colors.grey[500]),
                             ),
-                          ),
-                        )
-                      else
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: DataTable(
-                            columnSpacing: 20,
-                            headingRowColor: MaterialStateProperty.all(Colors.grey[100]),
-                            columns: const [
-                              DataColumn(
-                                label: Text(
-                                  'Date',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    color: Color(0xFF1F2937),
-                                  ),
-                                ),
-                              ),
-                              DataColumn(
-                                label: Text(
-                                  'Status',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    color: Color(0xFF1F2937),
-                                  ),
-                                ),
-                              ),
-                            ],
-                            rows: recordsByDate.entries.map((entry) {
-                              final dateStr = entry.key;
-                              final dateData = entry.value;
-                              final absentCount = (dateData['absentCount'] as int?) ?? 0;
-                              final presentCount = (dateData['presentCount'] as int?) ?? 0;
-                              final dualType = dateData['dualType'] as String?;
-                              final hasAbsent = absentCount > 0;
-                              
-                              // Determine display text based on dual attendance classification
-                              String statusText = '';
-                              Color statusBgColor = Colors.white;
-                              Color statusTextColor = Colors.black;
-                              
-                              if (dualType == 'DUAL_ABSENT') {
-                                statusText = List.filled(absentCount, 'A').join();
-                                statusBgColor = Colors.red[100]!;
-                                statusTextColor = Colors.red[800]!;
-                              } else if (dualType == 'DUAL_PRESENT') {
-                                statusText = 'PP';
-                                statusBgColor = Colors.green[100]!;
-                                statusTextColor = Colors.green[800]!;
-                              } else if (dualType == 'CONFLICT') {
-                                statusText = 'Conflict';
-                                statusBgColor = Colors.orange[100]!;
-                                statusTextColor = Colors.orange[900]!;
-                              } else if (hasAbsent) {
-                                statusText = '$absentCount A';
-                                statusBgColor = Colors.red[50]!;
-                                statusTextColor = Colors.red[800]!;
-                              } else {
-                                statusText = presentCount > 1 ? '$presentCount P' : 'P';
-                                statusBgColor = Colors.green[50]!;
-                                statusTextColor = Colors.green[800]!;
-                              }
-                              
-                              return DataRow(
-                                cells: [
-                                  DataCell(
-                                    Text(
-                                      dateStr,
-                                      style: const TextStyle(fontSize: 13),
-                                    ),
-                                  ),
-                                  DataCell(
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                      decoration: BoxDecoration(
-                                        color: statusBgColor,
-                                        borderRadius: BorderRadius.circular(6),
-                                        border: Border.all(
-                                          color: statusTextColor.withOpacity(0.3),
-                                        ),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(
-                                            statusText,
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w600,
-                                              color: statusTextColor,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              );
-                            }).toList(),
-                          ),
+                          ],
                         ),
-                    ],
-                  ),
+                      )
+                    else
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.green[50],
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.green.withOpacity(0.4)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.check_circle, size: 14, color: Colors.green[700]),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Can skip ${subject.calculateCanSkip()}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.green[700],
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
                 ),
-              ],
+              ),
+              const SizedBox(height: 18),
             ],
           ),
         ),

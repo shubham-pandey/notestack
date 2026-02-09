@@ -24,6 +24,10 @@ class _CircularsScreenState extends State<CircularsScreen> {
   void initState() {
     super.initState();
     _checkForCachedFile();
+    _initializeWebViewController();
+  }
+
+  void _initializeWebViewController() {
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(const Color(0xFFF3F4F6))
@@ -39,6 +43,15 @@ class _CircularsScreenState extends State<CircularsScreen> {
           },
           onPageFinished: (String url) async {
             await _controller.runJavaScript("""
+              // Replace any HTTP images with HTTPS versions to avoid mixed content
+              var images = document.getElementsByTagName('img');
+              for (var i = 0; i < images.length; i++) {
+                var src = images[i].src;
+                if (src && src.startsWith('http://')) {
+                  images[i].src = src.replace('http://', 'https://');
+                }
+              }
+              
               var table = document.getElementById('ctl00_ContentPlaceHolder1_grdCircular');
               if (table) {
                 // Hide all body elements except the table

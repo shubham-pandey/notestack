@@ -39,6 +39,7 @@ class _SupabaseCircularsScreenState extends ConsumerState<SupabaseCircularsScree
     final filteredCirculars = circularsState.filteredCirculars;
     final isLoading = circularsState.isLoading;
     final error = circularsState.error;
+    final allCirculars = circularsState.allCirculars;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF3F4F6),
@@ -46,7 +47,7 @@ class _SupabaseCircularsScreenState extends ConsumerState<SupabaseCircularsScree
         backgroundColor: Colors.white,
         elevation: 0,
         title: const Text(
-          'AKTU Circulars',
+          'Saved Circulars',
           style: TextStyle(
             color: Colors.black,
             fontWeight: FontWeight.w700,
@@ -56,6 +57,15 @@ class _SupabaseCircularsScreenState extends ConsumerState<SupabaseCircularsScree
           icon: const Icon(Icons.arrow_back, color: Colors.black),
           onPressed: () => Navigator.pop(context),
         ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh, color: Colors.black),
+            onPressed: () {
+              ref.read(circularsProvider.notifier).loadCirculars();
+            },
+            tooltip: 'Refresh',
+          ),
+        ],
       ),
       body: Column(
         children: [
@@ -81,28 +91,65 @@ class _SupabaseCircularsScreenState extends ConsumerState<SupabaseCircularsScree
             child: isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : error != null
-                    ? Center(child: Text('Error: $error'))
-                    : filteredCirculars.isEmpty
-                        ? const Center(child: Text('No circulars found'))
-                        : ListView.builder(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            itemCount: filteredCirculars.length,
-                            itemBuilder: (context, index) {
-                              final circular = filteredCirculars[index];
-                              return _CircularCard(
-                                circular: circular,
-                                onTap: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) =>
-                                          CircularsScreen(url: circular.pdfUrl),
-                                    ),
+                    ? Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.error_outline, size: 48, color: Colors.red),
+                            const SizedBox(height: 16),
+                            Text('Error: $error', textAlign: TextAlign.center),
+                            const SizedBox(height: 16),
+                            ElevatedButton(
+                              onPressed: () {
+                                ref.read(circularsProvider.notifier).loadCirculars();
+                              },
+                              child: const Text('Retry'),
+                            ),
+                          ],
+                        ),
+                      )
+                    : allCirculars.isEmpty
+                        ? Center(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.inbox_outlined, size: 48, color: Colors.grey),
+                                const SizedBox(height: 16),
+                                const Text('No circulars saved yet'),
+                                const SizedBox(height: 16),
+                                const Text('Circulars from AKTU will appear here once synced from the Live Circulars page', textAlign: TextAlign.center),
+                                const SizedBox(height: 16),
+                                ElevatedButton.icon(
+                                  onPressed: () => Navigator.pop(context),
+                                  icon: const Icon(Icons.arrow_back),
+                                  label: const Text('Go to Live Circulars'),
+                                ),
+                              ],
+                            ),
+                          )
+                        : filteredCirculars.isEmpty
+                            ? const Center(
+                                child: Text('No matching circulars found'),
+                              )
+                            : ListView.builder(
+                                padding: const EdgeInsets.symmetric(horizontal: 16),
+                                itemCount: filteredCirculars.length,
+                                itemBuilder: (context, index) {
+                                  final circular = filteredCirculars[index];
+                                  return _CircularCard(
+                                    circular: circular,
+                                    onTap: () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (context) =>
+                                              CircularsScreen(url: circular.pdfUrl),
+                                        ),
+                                      );
+                                    },
                                   );
                                 },
-                              );
-                            },
-                          ),
+                              ),
           ),
         ],
       ),
