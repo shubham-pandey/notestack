@@ -11,6 +11,12 @@ class ErpApiService {
   int? _userId;
   int? _contextId;
 
+  String _redactToken(String? token, {int visible = 4}) {
+    if (token == null || token.isEmpty) return 'null';
+    if (token.length <= visible) return '*' * token.length;
+    return '${token.substring(0, visible)}***';
+  }
+
   // Getters for token access
   String? get bearerToken => _bearerToken;
   String? get xToken => _xToken;
@@ -68,9 +74,9 @@ class ErpApiService {
         _contextId = int.tryParse(tokenData['X-ContextId']?.toString() ?? '194');
 
         print('👤 User ID: $_userId');
-        print('🔑 Bearer Token: ${_bearerToken?.substring(0, 50)}...');
-        print('🎫 X_Token: ${_xToken?.substring(0, 20) ?? "null"}...');
-        print('🆔 Session ID: $_sessionId');
+        print('🔑 Bearer Token: ${_redactToken(_bearerToken)}');
+        print('🎫 X_Token: ${_redactToken(_xToken)}');
+        print('🆔 Session ID: ${_redactToken(_sessionId)}');
         print('📍 Context ID: $_contextId');
 
         // Step 2: Get user profile to get complete session info

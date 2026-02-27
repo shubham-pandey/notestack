@@ -16,7 +16,7 @@ class SupabaseService {
     try {
       print('[Supabase] Initializing with URL: $url');
       print('[Supabase] Key length: ${anonKey.length}');
-      print('[Supabase] Key starts with: ${anonKey.substring(0, 20)}...');
+      print('[Supabase] Anon key provided: ${anonKey.isNotEmpty ? "yes" : "no"}');
       
       await Supabase.initialize(
         url: url,
